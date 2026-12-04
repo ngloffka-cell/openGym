@@ -799,8 +799,10 @@ export default function Settings({ page = null, find = null, via = null }) {
         <Row icon="trash" iconTint="var(--red)" title={t('Reset everything')} danger onClick={resetEverything} />
       </Section>
       <input ref={fileRef} type="file" accept=".json,.zip,application/json,application/zip" style={{ display: 'none' }} onChange={doImport} />
-      {/* Reset after reading so picking the same file twice still fires onChange. */}
-      <input ref={importRef} type="file" accept=".csv,.xml,text/csv,text/xml" style={{ display: 'none' }}
+      {/* Reset after reading so picking the same file twice still fires onChange. No accept
+          filter: iOS Safari greys out .csv files in the picker for ".csv,text/csv", and
+          importFromApp already turns away anything it can't read with a toast. */}
+      <input ref={importRef} type="file" style={{ display: 'none' }}
         onChange={ev => { const f = ev.target.files[0]; if (f) importFromApp(f); ev.target.value = '' }} />
     </>,
 
