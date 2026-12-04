@@ -23,6 +23,7 @@ import { normalizeRepRange } from './rep-range.js'
 import { isPyramid } from './pyramid.js'
 import { backoffAt } from './backoff.js'
 import { ownedWeightsFor, ownedUp, ownedDeload, ownedAround } from './dumbbells.js'
+import { rirOf } from './effort.js'
 
 export const POLICIES = ['off', 'linear', 'greyskull', 'double', 'triple', 'time']
 
@@ -259,6 +260,15 @@ function loadOf(entry, sets) {
   return loaded.length ? Math.min(...loaded) : 0
 }
 
+// The effort a session's plan sets were rated at, in RIR (effort.js converts RPE). `rir` is the
+// average over the sets that carry a rating, `rated` how many did — 0 when nobody rated any, and
+// then nothing downstream changes (see autoregulate).
+function effortRead(sets) {
+  const rated = sets.filter(s => s.done).map(rirOf).filter(v => v != null)
+  if (!rated.length) return { rir: null, rated: 0 }
+  return { rir: round1(rated.reduce((a, b) => a + b, 0) / rated.length), rated: rated.length }
+}
+
 export function readSession(entry, fallback) {
   const target = (entry && entry.target) || fallback || {}
   const mode = modeOf({ ...target, id: entry && entry.id })
@@ -315,7 +325,8 @@ export function readSession(entry, fallback) {
     count: reps.length,                                   // the dimension bodyweight work grows (#33)
     low: reps.length ? Math.min(...reps) : 0,
     amrap: reps.length ? reps[reps.length - 1] : 0,       // Greyskull's final set
-    ok: goal > 0 && enough && reps.length > 0 && reps.every((r, k) => r >= (rowGoals ? rowGoals[k] ?? goal : goal))
+    ok: goal > 0 && enough && reps.length > 0 && reps.every((r, k) => r >= (rowGoals ? rowGoals[k] ?? goal : goal)),
+    ...effortRead(sets)
   }
 }
 
@@ -674,25 +685,59 @@ export function nextPrescription(S, cfg, routine) {
       : ['Top of the range on all {0} sets. {1} {2} more, back to {3} sets of {4}.', n, inc, unit, setsMin, bottom])
   }
 
-  if (policy === 'double') {
-    const range = normalizeRepRange(cfg.reps || last.goal || 10, cfg.repsMin, repStep(cfg))
-    const top = range.reps
-    const bottom = range.repsMin
-    // `last.ok` only means "matched whatever was recorded as this session's target" - and that
-    // target can sit below the top of the range: the bottom stamped after a raise, or a count
-    // from before the exercise moved to double progression. Hitting it is compliance with that
-    // session, not "reached the top". Double progression must not add weight until every set
-    // actually reaches the top of the range (issue #278).
-    if (last.ok && last.low >= top) {
-      if (topped(w)) return toppedOut(w, { reps: top })
-      const up = harder(w, inc)
-      // Over owned bells the step is whatever the next one is: 9 → 11 is 2 kg, 18 → 19 is 1.
-      const by = owned ? Math.round((up - w) * 100) / 100 : inc
+  const base = (() => {
+    if (policy === 'double') {
+      const range = normalizeRepRange(cfg.reps || last.goal || 10, cfg.repsMin, repStep(cfg))
+      const top = range.reps
+      const bottom = range.repsMin
+      // `last.ok` only means "matched whatever was recorded as this session's target" - and that
+      // target can sit below the top of the range: the bottom stamped after a raise, or a count
+      // from before the exercise moved to double progression. Hitting it is compliance with that
+      // session, not "reached the top". Double progression must not add weight until every set
+      // actually reaches the top of the range (issue #278).
+      if (last.ok && last.low >= top) {
+        if (topped(w)) return toppedOut(w, { reps: top })
+        const up = harder(w, inc)
+        // Over owned bells the step is whatever the next one is: 9 → 11 is 2 kg, 18 → 19 is 1.
+        const by = owned ? Math.round((up - w) * 100) / 100 : inc
+        return {
+          policy, kind: 'up', weight: up, reps: bottom,
+          why: assisted
+            ? ['Top of the rep range in every set. {0} {1} less help, back to {2} reps.', inc, unit, bottom]
+            : ['Top of the rep range in every set. {0} {1} more, back to {2} reps.', by, unit, bottom]
+        }
+      }
+      if (stalls >= deloadAt) {
+        const selected = epleyDeload()
+        if (selected) return selected
+        const dw = easier(w)
+        return {
+          policy, kind: 'deload', weight: dw, reps: bottom,
+          why: assisted
+            ? ['Stuck for {0} sessions. Back to {1} {2} of help, then build up again.', stalls, dw, unit]
+            : ['Stuck for {0} sessions. Deload to {1} {2}.', stalls, dw, unit]
+        }
+      }
+      const aim = Math.min(top, Math.max(bottom, last.low + repStep(cfg)))
+      return { policy, kind: 'hold', weight: w, reps: aim, why: ['Same weight, aim for {0} reps this time.', aim] }
+    }
+
+    // linear + greyskull
+    if (last.ok) {
+      // Greyskull's final set is taken to failure: double the target reps there and you have
+      // earned a double jump.
+      const dbl = policy === 'greyskull' && last.goal > 0 && last.amrap >= last.goal * 2
+      if (topped(w)) return toppedOut(w)
+      const up = harder(w, dbl ? inc * 2 : inc)
+      // Over owned bells the jump is the distance to the bell it lands on.
+      const step = owned ? Math.round((up - w) * 100) / 100 : dbl ? inc * 2 : inc
       return {
-        policy, kind: 'up', weight: up, reps: bottom,
-        why: assisted
-          ? ['Top of the rep range in every set. {0} {1} less help, back to {2} reps.', inc, unit, bottom]
-          : ['Top of the rep range in every set. {0} {1} more, back to {2} reps.', by, unit, bottom]
+        policy, kind: 'up', weight: up,
+        why: dbl
+          ? ['Last set hit {0} reps, twice the target! Take a double jump of {1} {2}.', last.amrap, step, unit]
+          : assisted
+            ? ['Every rep last time. {0} {1} less help.', step, unit]
+            : ['Every rep last time. {0} {1} more.', step, unit]
       }
     }
     if (stalls >= deloadAt) {
@@ -700,48 +745,83 @@ export function nextPrescription(S, cfg, routine) {
       if (selected) return selected
       const dw = easier(w)
       return {
-        policy, kind: 'deload', weight: dw, reps: bottom,
+        policy, kind: 'deload', weight: dw,
         why: assisted
-          ? ['Stuck for {0} sessions. Back to {1} {2} of help, then build up again.', stalls, dw, unit]
-          : ['Stuck for {0} sessions. Deload to {1} {2}.', stalls, dw, unit]
+          ? ['Missed reps. {0} {1} of help while you build back up.', dw, unit]
+          : stalls > 1
+            ? ['Missed reps {0} sessions running. Reset to {1} {2} and work back up.', stalls, dw, unit]
+            : ['Missed reps. Reset to {0} {1} and work back up.', dw, unit]
       }
     }
-    const aim = Math.min(top, Math.max(bottom, last.low + repStep(cfg)))
-    return { policy, kind: 'hold', weight: w, reps: aim, why: ['Same weight, aim for {0} reps this time.', aim] }
+    return { policy, kind: 'hold', weight: w, why: ['Missed reps last time. Same weight again ({0} of {1} to go).', deloadAt - stalls, deloadAt] }
+  })()
+  // Reported effort (RIR) tunes what the rule decided: a clean session taken to failure holds,
+  // one with plenty left in the tank moves faster. No rating, no change.
+  return autoregulate(base, { policy, last, weight: w, inc, unit, harder, topped, assisted,
+    range: policy === 'double' ? normalizeRepRange(cfg.reps || last.goal || 10, cfg.repsMin, repStep(cfg)) : null })
+}
+
+// --- autoregulation by reported effort (RIR) -----------------------------------------------
+//
+// The policies above read only reps and weight: whether a set of 8 was a grind or had four more
+// in it never changed what came next. With effort rated (Settings → effort, RIR or RPE), the
+// rule's decision is tuned the way a coach would:
+//   · the top was reached, but on average at failure (RIR ≤ FAILURE_RIR) → hold the weight once
+//     more, so the jump comes when the reps are owned rather than survived;
+//   · the top was reached with EASY_RIR or more to spare → a double jump;
+//   · double progression climbing the range with reps to spare → aim for what you had in the tank
+//     less TARGET_RIR, and if that already clears the top, raise the weight now.
+// Deloads, misses and everything else stay exactly as the rule decided. A session nobody rated
+// passes through untouched, so profiles that never log effort see no change at all.
+export const TARGET_RIR = 2
+export const EASY_RIR = 4
+export const FAILURE_RIR = 0.5
+export const AUTOREG_POLICIES = ['linear', 'double']
+// A double jump only when it stays a modest step: two 5 kg plates on a 60 kg squat is +17 %,
+// and a jump that size turns one easy day into a stalled week. Above this the single step stands.
+export const MAX_DOUBLE_JUMP = 0.1
+
+export function autoregulate(p, ctx) {
+  const { policy, last, weight: w, inc, unit, harder, topped, assisted, range } = ctx || {}
+  if (!p || !last || !(last.rated > 0) || last.rir == null) return p
+  if (assisted || !AUTOREG_POLICIES.includes(policy) || !(w > 0)) return p
+  if (p.kind !== 'up' && p.kind !== 'hold') return p
+  const rir = last.rir
+  // How far a raise actually moved: the next owned bell can be 1 kg or 2 kg away, not `inc`.
+  const stepTo = up => Math.round((up - w) * 100) / 100
+
+  if (p.kind === 'up') {
+    // The weight was going up off a clean session.
+    if (rir <= FAILURE_RIR) {
+      return { ...p, kind: 'hold', weight: w, ...(range ? { reps: range.reps } : {}), autoreg: 'consolidate',
+        why: ['Every rep, but at failure (RIR {0}). Same weight once more to own it.', rir] }
+    }
+    if (rir >= EASY_RIR && !topped(w)) {
+      const up2 = harder(w, inc * 2)
+      if (up2 > p.weight && (up2 - w) / w <= MAX_DOUBLE_JUMP) {
+        return { ...p, weight: up2, autoreg: 'double-jump',
+          why: ['Every rep with {0} more in the tank. Double jump: {1} {2} more.', rir, stepTo(up2), unit] }
+      }
+    }
+    return p
   }
 
-  // linear + greyskull
-  if (last.ok) {
-    // Greyskull's final set is taken to failure: double the target reps there and you have
-    // earned a double jump.
-    const dbl = policy === 'greyskull' && last.goal > 0 && last.amrap >= last.goal * 2
-    if (topped(w)) return toppedOut(w)
-    const up = harder(w, dbl ? inc * 2 : inc)
-    // Over owned bells the jump is the distance to the bell it lands on.
-    const step = owned ? Math.round((up - w) * 100) / 100 : dbl ? inc * 2 : inc
-    return {
-      policy, kind: 'up', weight: up,
-      why: dbl
-        ? ['Last set hit {0} reps, twice the target! Take a double jump of {1} {2}.', last.amrap, step, unit]
-        : assisted
-          ? ['Every rep last time. {0} {1} less help.', step, unit]
-          : ['Every rep last time. {0} {1} more.', step, unit]
+  // hold: only double progression's climb through the range, off a session that made its aim.
+  if (policy !== 'double' || !range || !last.ok || rir <= TARGET_RIR) return p
+  const could = last.low + Math.floor(rir - TARGET_RIR)
+  if (could > range.reps && !topped(w)) {
+    const up = harder(w, inc)
+    if (up > w) {
+      return { ...p, kind: 'up', weight: up, reps: range.repsMin, autoreg: 'early-raise',
+        why: ['{0} reps at {1} {2} with {3} left in the tank. Weight goes up early: {4} {5} more, back to {6} reps.', last.low, w, unit, rir, stepTo(up), unit, range.repsMin] }
     }
   }
-  if (stalls >= deloadAt) {
-    const selected = epleyDeload()
-    if (selected) return selected
-    const dw = easier(w)
-    return {
-      policy, kind: 'deload', weight: dw,
-      why: assisted
-        ? ['Missed reps. {0} {1} of help while you build back up.', dw, unit]
-        : stalls > 1
-          ? ['Missed reps {0} sessions running. Reset to {1} {2} and work back up.', stalls, dw, unit]
-          : ['Missed reps. Reset to {0} {1} and work back up.', dw, unit]
-    }
+  const aim = Math.min(range.reps, Math.max(p.reps || 0, could))
+  if (aim > (p.reps || 0)) {
+    return { ...p, reps: aim, autoreg: 'more-reps',
+      why: ['Felt easy (RIR {0}). Same weight, aim for {1} reps this time.', rir, aim] }
   }
-  return { policy, kind: 'hold', weight: w, why: ['Missed reps last time. Same weight again ({0} of {1} to go).', deloadAt - stalls, deloadAt] }
+  return p
 }
 
 /**

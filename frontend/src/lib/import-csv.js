@@ -22,6 +22,7 @@ import { EXDB, EXIDX, canonicalExId, isCardio as isCardioEx } from './exercises.
 import { uid } from './format.js'
 import { isWarmupRow } from './workout-model.js'
 import { HEVY_TITLE_MAP } from './hevy-id-map.js'
+import { matchFitbodName, fitbodLocalStamp } from './fitbod-names.js'
 import { clampIncline, inclineFrom } from './incline.js'
 
 /* ----------------------------------------------------------------- CSV ---- */
@@ -92,11 +93,14 @@ const COLUMNS = [
   ['distanceUnit', ['distance unit']],
   // gravl writes a treadmill's grade per set; "Incline (%)" normalises to the same name.
   ['incline', ['incline', 'incline percent']],
-  ['seconds', ['seconds', 'duration seconds', 'set duration sec']],
+  // Fitbod writes "Duration(s)": the set's own time in seconds.
+  ['seconds', ['seconds', 'duration seconds', 'set duration sec', 'duration s']],
   ['time', ['time', 'duration']],
   // Strong's current export: the whole workout's length, in seconds, on every row.
   ['durationSec', ['duration sec', 'duration secs']],
   ['setType', ['set type']],
+  // Fitbod flags a warm-up with a boolean column instead of a set type.
+  ['warmupFlag', ['iswarmup', 'is warmup']],
   // Hevy numbers the supersets of a workout; rows sharing a number were done as one.
   ['superset', ['superset id']],
   // The session's note, before the per-set one: Strong writes both, "Notes" first, and a
@@ -121,6 +125,7 @@ function mapHeader(header) {
 export function detectSource(header) {
   const h = header.map(norm)
   if (h.includes('exercise title') && h.includes('set index')) return 'Hevy'
+  if (h.includes('exercise') && h.includes('iswarmup') && h.includes('multiplier')) return 'Fitbod'
   if (h.includes('exercise name') && h.includes('set order')) return 'Strong'
   if (h.includes('exercise') && h.includes('kind')) return 'FitNotes (iOS)'
   if (h.includes('exercise') && h.includes('weight unit')) return 'FitNotes'
@@ -506,7 +511,7 @@ export function parseWorkoutCSV(text, { unit = 'kg', customEx = [] } = {}) {
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i]
     const name = cell(r, 'exercise')
-    const when = parseWhen(cell(r, dateCol))
+    const when = parseWhen(source === 'Fitbod' ? fitbodLocalStamp(cell(r, dateCol)) : cell(r, dateCol))
     if (!name || !when) { skipped++; continue }
 
     // explicit kg/lb columns beat a generic column plus a unit column
@@ -535,7 +540,7 @@ export function parseWorkoutCSV(text, { unit = 'kg', customEx = [] } = {}) {
     // broken, and kept it would show as an infinite PR or a NaN chart. Skip the row, say so.
     const maxW = rowUnit === 'lb' || (!rowUnit && unit === 'lb') ? MAX_KG / LB_TO_KG : MAX_KG
     if (w < 0 || reps < 0 || secs < 0 || mins < 0 || km < 0 || w > maxW || reps > MAX_REPS || mins > 24 * 60 || km > MAX_KM) { skipped++; continue }
-    const warmup = /warm/i.test(cell(r, 'setType'))
+    const warmup = /warm/i.test(cell(r, 'setType')) || /^(true|yes|1)$/i.test(cell(r, 'warmupFlag'))
     if (warmup) warmups++
 
     const key = keyOf(name)
@@ -545,7 +550,7 @@ export function parseWorkoutCSV(text, { unit = 'kg', customEx = [] } = {}) {
       if (own) prior.set(key, own)
       // Hevy CSV: prefer the generated English-title map (same table as the API import).
       // Localized titles still fall through to the word-bag matcher.
-      id = own ? own.id : canonicalExId((source === 'Hevy' ? matchHevyTitle(name) : null) || matchExercise(name))
+      id = own ? own.id : canonicalExId((source === 'Hevy' ? matchHevyTitle(name) : source === 'Fitbod' ? matchFitbodName(name) : null) || matchExercise(name))
       resolved.set(key, id)
     }
     if (id) matched++
@@ -573,7 +578,7 @@ export function parseWorkoutCSV(text, { unit = 'kg', customEx = [] } = {}) {
     // loose match ("Walking" → walking lunge) would turn a walk into a hold.
     const nameBp = bpFromName(name.toLowerCase())
     const exCardio = isCardioEx(id) || (created.get(key) || prior.get(key))?.bp === 'cardio' || nameBp === 'cardio'
-    const timed = secs > 0 && !km && !reps && !exCardio && (source === 'Strong' || !!nameBp)
+    const timed = secs > 0 && !km && !reps && !exCardio && (source === 'Strong' || source === 'Fitbod' || !!nameBp)
     const isCardio = !timed && (km > 0 || mins > 0) && !reps
     // `u` carries the row's own unit into the conversion pass below and is dropped there —
     // it never reaches the stored set.
@@ -598,7 +603,7 @@ export function parseWorkoutCSV(text, { unit = 'kg', customEx = [] } = {}) {
     // Strong and Hevy write the workout's start on every row, so two sessions on one day are
     // told apart by it (and by the name) and stay two workouts (#505). FitNotes has no times, and
     // a generic file may stamp each set with its own, so everything else stays one per day.
-    const sessionKey = (source === 'Strong' || source === 'Hevy') && when.t != null
+    const sessionKey = (source === 'Strong' || source === 'Hevy' || source === 'Fitbod') && when.t != null
       ? when.d + '|' + when.t + '|' + (cell(r, 'workoutName') || '')
       : when.d
     let day = byDate.get(sessionKey)
@@ -670,7 +675,7 @@ export function parseWorkoutCSV(text, { unit = 'kg', customEx = [] } = {}) {
     const end = day.end != null ? base + day.end : start
     const w = {
       id: importId('iw', JSON.stringify([source, d, start, day.name || '', entries.map(e => [e.id, e.sets])])), d, start, end: end > start ? end : start,
-      routineId: null, name: day.name || 'Imported', entries, prs: [],
+      routineId: null, name: day.name || (source === 'Fitbod' ? 'Fitbod' : 'Imported'), entries, prs: [],
       ...(day.note ? { note: day.note } : {}),
     }
     // Work sets only, like `workoutVolume` for a workout finished in the app: warm-ups are
