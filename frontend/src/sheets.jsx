@@ -35,7 +35,7 @@ import { importHevyData, HevyApiError, HEVY_DEV_SETTINGS, mergeHevyRoutines } fr
 import { buildPlanBundle, parsePlan, mergePlan, printPlan, planPrintHTML } from './lib/plan-share.js'
 import { estimate1RM, best1RM, is1RMRecord, REP_CAP, formulaOf, FORMULA_NAMES } from './lib/onerm.js'
 import { exerciseHistory } from './lib/exercise-history.js'
-import { isBellEx, dbLoadOf, dbLoadFor, withDbLoad, withMeaning, historyAs, entryDbLoad, currentDbLoad, isOneArm, ownedWeightsFor, dumbbellsOf, ownsDumbbells, withDumbbells, presetWeights, cleanWeights } from './lib/dumbbells.js'
+import { isBellEx, dbLoadOf, dbLoadFor, withDbLoad, withMeaning, historyAs, entryDbLoad, currentDbLoad, isOneArm, ownedWeightsFor, dumbbellsOf, ownsDumbbells, withDumbbells, presetWeights, cleanWeights, fixedDumbbellsOf, loadableDumbbellsOf, loadableWeights, withLoadable, DB_PLATE_SIZES, DB_HANDLE_DEFAULT } from './lib/dumbbells.js'
 import { policyFor, defaultIncrement, POLICIES_FOR, POLICY_NAME, POLICY_DESC, MAX_BW_SETS, MAX_TRIPLE_SETS, weightIncrement } from './lib/progression.js'
 import { normalizeRepRange } from './lib/rep-range.js'
 import { isBackoff, backoffWeights } from './lib/backoff.js'
@@ -876,7 +876,7 @@ export const plateInventorySheet = () => ui().openSheet(close => <PlateInventory
 function DumbbellInventorySheet({ close }) {
   const st = useStore(s => s.S)
   const unit = st.unit === 'lb' ? 'lb' : 'kg'
-  const list = dumbbellsOf(st)
+  const list = fixedDumbbellsOf(st)
   const [draft, setDraft] = useState(null)
   const save = ws => update(s => { s.dumbbells = withDumbbells(s, ws) })
   const preset = presetWeights(unit)
@@ -906,7 +906,46 @@ function DumbbellInventorySheet({ close }) {
       {t('Fill in {0} to {1} {2}, every {3}', fmtPlate(preset[0]), fmtPlate(preset.at(-1)), unit, fmtPlate(preset[1] - preset[0]))}
     </Button>
     {list.length > 0 && <Button variant="danger" onClick={() => save([])} style={{ marginBottom: 8 }}>{t('Clear the list')}</Button>}
+    <LoadableDumbbells st={st} unit={unit} />
     <Button variant="primary" onClick={close}>{t('Done')}</Button>
+  </>
+}
+
+// Handles you load with small plates (lib/dumbbells.js loadableWeights): the handle, one or a
+// pair, and single discs per size. The weights they build join the fixed bells' list above.
+function LoadableDumbbells({ st, unit }) {
+  const l = loadableDumbbellsOf(st)
+  const set = patch => update(s => { s.dumbbells = withLoadable(s, { ...(loadableDumbbellsOf(s) || {}), ...patch }) })
+  const built = loadableWeights(l)
+  return <>
+    <div className="row between" style={{ padding: '14px 2px 10px', borderTop: '1px solid var(--sep)', marginTop: 6, gap: 12 }}>
+      <div>
+        <div className="tt" style={{ fontSize: 15 }}>{t('Handles with plates')}</div>
+        <div className="small dim">{t('Dumbbells you load yourself with small discs.')}</div>
+      </div>
+      <Switch checked={!!l} onChange={v => update(s => {
+        s.dumbbells = withLoadable(s, v ? { handle: DB_HANDLE_DEFAULT[unit], handles: 2, plates: {} } : null)
+      })} />
+    </div>
+    {l && <>
+      <div className="row cfgrow" style={{ marginBottom: 6 }}>
+        <Stepper label={t('Handle ({0})', unit)} value={l.handle} step={0.5} onChange={v => set({ handle: v })} />
+      </div>
+      <Segmented className="seg-inline" value={l.handles} onChange={v => set({ handles: v })}
+        options={[{ value: 2, label: t('A pair') }, { value: 1, label: t('One handle') }]} />
+      <div className="small dim" style={{ margin: '8px 0 12px' }}>
+        {t('Single discs of each size. They go on in pairs, one each side, the same on every handle, so an odd one out is not used.')}
+      </div>
+      {DB_PLATE_SIZES[unit].map(w => (
+        <div className="row cfgrow" key={w} style={{ marginBottom: 6 }}>
+          <Stepper label={fmtPlate(w) + ' ' + unit} value={l.plates[w] || 0} step={1} decimal={false} unit={t('discs')}
+            onChange={n => set({ plates: { ...l.plates, [w]: n } })} />
+        </div>
+      ))}
+      <div className="small dim" style={{ margin: '4px 0 14px' }}>
+        {built.length ? t('Each bell can be built to: {0} {1}', built.map(fmtPlate).join(' · '), unit) : t('Set the handle weight first.')}
+      </div>
+    </>}
   </>
 }
 export const dumbbellInventorySheet = () => ui().openSheet(close => <DumbbellInventorySheet close={close} />)

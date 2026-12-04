@@ -181,18 +181,80 @@ export const presetWeights = unit => {
 export const cleanWeights = list => [...new Set((Array.isArray(list) ? list : [])
   .map(Number).filter(w => Number.isFinite(w) && w > 0 && w < 10000).map(tidy))].sort((a, b) => a - b)
 
-/** The dumbbells this profile owns for its unit, lightest first; [] when it has not said. */
-export const dumbbellsOf = S => cleanWeights(S?.dumbbells?.[unitOf(S)]?.weights)
+// ---- loadable dumbbells: handles you put small plates on ----------------------------------
+//
+// S.dumbbells[unit].loadable = { handle, handles, plates: { [size]: discs } } — the handle's own
+// weight, how many handles (1, or 2 for a pair) and how many single discs of each size. Plates go
+// on in pairs, one each side of a handle, and a pair of handles carries the same load, so a size
+// is usable in steps of 2 discs per handle; an odd disc out is simply never used. The weights
+// this can build are added to the fixed bells' list, so everything that reads the inventory
+// (progression, deloads, warm-ups, the stepper) lands on a weight you can actually put together.
+
+/** Disc sizes the loadable-dumbbell editor lists, heaviest first, per unit. */
+export const DB_PLATE_SIZES = { kg: [10, 5, 2.5, 2, 1.25, 1, 0.5], lb: [10, 5, 2.5, 1.25] }
+/** A handle's usual weight when nothing is set yet. */
+export const DB_HANDLE_DEFAULT = { kg: 2, lb: 5 }
+
+/** The loadable setup in a stored entry, cleaned; null when there is none (or no disc on it). */
+export function loadableOf(entry) {
+  const l = isMap(entry) ? entry.loadable : null
+  if (!isMap(l)) return null
+  const handle = Number(l.handle)
+  const plates = {}
+  for (const [k, v] of Object.entries(isMap(l.plates) ? l.plates : {})) {
+    const w = Number(k), n = Math.floor(Number(v))
+    if (w > 0 && n > 0) plates[tidy(w)] = n
+  }
+  return { handle: handle > 0 ? tidy(handle) : 0, handles: Number(l.handles) === 1 ? 1 : 2, plates }
+}
+
+/**
+ * Every weight one bell can be built to, lightest first: the bare handle plus any symmetric load,
+ * using only the discs that let every handle carry the same thing. [] without a handle weight.
+ */
+export function loadableWeights(l) {
+  if (!l || !(l.handle > 0)) return []
+  const per = 2 * (l.handles === 1 ? 1 : 2)            // discs of one size one step uses
+  let sums = new Set([0])
+  for (const [k, n] of Object.entries(l.plates || {})) {
+    const step = 2 * Number(k), steps = Math.floor(n / per)
+    if (!(step > 0) || !steps) continue
+    const next = new Set()
+    for (const s of sums) for (let i = 0; i <= steps; i++) next.add(tidy(s + i * step))
+    sums = next
+  }
+  return cleanWeights([...sums].map(s => l.handle + s))
+}
+
+/** The fixed bells this profile listed for its unit, without anything built from plates. */
+export const fixedDumbbellsOf = S => cleanWeights(S?.dumbbells?.[unitOf(S)]?.weights)
+/** The profile's loadable setup for its unit, or null. */
+export const loadableDumbbellsOf = S => loadableOf(S?.dumbbells?.[unitOf(S)])
+
+/** The dumbbells this profile owns for its unit, lightest first; [] when it has not said. Fixed
+ *  bells and every weight the loadable handles can be built to, together. */
+export const dumbbellsOf = S => cleanWeights([...fixedDumbbellsOf(S), ...loadableWeights(loadableDumbbellsOf(S))])
 /** Whether this profile has listed its dumbbells for its unit. */
 export const ownsDumbbells = S => dumbbellsOf(S).length > 0
 
+const withEntry = (S, patch, now) => {
+  const cur = isMap(S?.dumbbells?.[unitOf(S)]) ? S.dumbbells[unitOf(S)] : {}
+  const next = { weights: cleanWeights(cur.weights), ...(cur.loadable ? { loadable: cur.loadable } : {}), ...patch, _ts: now }
+  if (next.loadable === null) delete next.loadable
+  return { ...(isMap(S?.dumbbells) ? S.dumbbells : {}), [unitOf(S)]: next }
+}
+
 /**
- * S.dumbbells with the profile's unit set to `weights`, stamped. An empty list is "no inventory"
- * again, kept as a stamped entry (like the standard plate set) so it wins a sync too. Kept per
- * unit and never converted: a 20 lb bell is not a 9.07 kg one.
+ * S.dumbbells with the profile's unit set to `weights` (the fixed bells), stamped. An empty list
+ * is "no inventory" again, kept as a stamped entry (like the standard plate set) so it wins a sync
+ * too. Kept per unit and never converted: a 20 lb bell is not a 9.07 kg one. A loadable setup
+ * on the same unit is kept as it is.
  */
-export const withDumbbells = (S, weights, now = Date.now()) =>
-  ({ ...(isMap(S?.dumbbells) ? S.dumbbells : {}), [unitOf(S)]: { weights: cleanWeights(weights), _ts: now } })
+export const withDumbbells = (S, weights, now = Date.now()) => withEntry(S, { weights: cleanWeights(weights) }, now)
+
+/** S.dumbbells with the unit's loadable setup replaced (null removes it), stamped. */
+export const withLoadable = (S, loadable, now = Date.now()) =>
+  withEntry(S, { loadable: loadable ? loadableOf({ loadable }) : null }, now)
 
 /**
  * The loads this exercise can be done at with the bells you own, lightest first, in the unit and
