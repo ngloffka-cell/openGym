@@ -30,6 +30,27 @@ export const usesBar = exOrId => BAR_EQ.has(exOf(exOrId)?.eq)
 export const defaultBarWeight = (eq, unit) =>
   (unit === 'lb' ? DEFAULT_BAR_LB : DEFAULT_BAR_KG)[eq] ?? null
 
+// The profile's own bars (Settings → Equipment → Bars): S.barDefaults[unit] = { [eq]: w, _ts }.
+// A home barbell is often a 15 kg or 10 kg bar, not the 20 kg olympic one, and setting that once
+// beats setting it on every bench, row and deadlift. An exercise's own override still wins.
+const unitKey = S => (S?.unit === 'lb' ? 'lb' : 'kg')
+/** This profile's own weight for a bar type, or null when it keeps the standard one. */
+export function ownBarDefault(S, eq) {
+  const v = S?.barDefaults?.[unitKey(S)]?.[eq]
+  return typeof v === 'number' && v >= 0 ? v : null
+}
+/** The bar a type of bar weighs for this profile: its own setting, else the standard one. */
+export const barDefaultFor = (S, eq) => ownBarDefault(S, eq) ?? defaultBarWeight(eq, S?.unit)
+/** S.barDefaults with `eq` set to `w` for the profile's unit (null = back to standard), stamped. */
+export function withBarDefault(S, eq, w, now = Date.now()) {
+  const unit = unitKey(S)
+  const cur = { ...(S?.barDefaults?.[unit] || {}) }
+  delete cur._ts
+  if (w == null || !(Number(w) >= 0)) delete cur[eq]
+  else cur[eq] = Math.round(Number(w) * 100) / 100
+  return { ...(S?.barDefaults || {}), [unit]: { ...cur, _ts: now } }
+}
+
 /**
  * A stored 0 is "no bar", not "unset" (issue #138). Smith machines that counterbalance their
  * carriage put nothing in your hands, so the plate math and the drop-set steps have to start
@@ -57,7 +78,7 @@ export function barWeightFor(S, exOrId) {
   const own = (S?.barWeights || {})[ex.id]
   if (own === 0) return 0
   if (own > 0) return own
-  return defaultBarWeight(ex.eq, S?.unit)
+  return barDefaultFor(S, ex.eq)
 }
 
 /**

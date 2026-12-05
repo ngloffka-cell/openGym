@@ -7,7 +7,7 @@ import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
 import { exOr, betterWeight } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
-import { loadKindFor, baseWeightFor, inventoryFor, rowLoad, sameLoad, plateDelta, dropGrid } from '../lib/plates.js'
+import { loadKindFor, baseWeightFor, inventoryFor, rowLoad as rowLoadOf, sameLoad, plateDelta, dropGrid, bellBuild, stackLabel, bellText } from '../lib/plates.js'
 import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, freestyleConfig, defaultConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, stepEffort, capEffort, cascadeWeight, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf } from '../lib/history.js'
 import { fmtNum, fmtPlate, exerciseNameText, fmtDate, fmtDaysAgo, todayISO, exCount, DAYN } from '../lib/format.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
@@ -340,10 +340,14 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   // `i` for a set and `i:dN` for its N-th drop; a rest-pause burst keeps the set's weight, so it
   // is not in the sequence.
   const plateLoading = mode === 'reps' && !editing
-  const loadKind = plateLoading ? loadKindFor(S, cfg) : 'none'
+  const plateKind = plateLoading ? loadKindFor(S, cfg) : 'none'
+  // A dumbbell lift with no plate loading of its own says how to build each bell instead: which
+  // fixed bell, or which discs on the handle (lib/plates.js bellBuild).
+  const loadKind = plateKind === 'none' && plateLoading && !bw && ex?.eq === 'dumbbell' ? 'bell' : plateKind
   const base = baseWeightFor(S, entry.id)
   const loadSeq = loadKind === 'none' ? [] : (() => {
     const inv = inventoryFor(S)
+    const rowLoad = loadKind === 'bell' ? (_k, w) => bellBuild(S, cfg, w, meaning) : rowLoadOf
     const out = []
     entry.sets.forEach((s, i) => {
       let w = s.w
@@ -359,8 +363,8 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   })()
   // Only a bar is named as one: a plate-loaded machine set to per side with its own weight is
   // not a "Bar 50 lb".
-  const loadSummary = loadKind === 'none' ? t('Off')
-    : loadKind === 'single' ? t('Single stack')
+  const loadSummary = plateKind === 'none' ? t('Off')
+    : plateKind === 'single' ? t('Single stack')
       : !usesBar(ex) ? t('Per side')
         : base > 0 ? t('Bar {0}', fmtNum(base) + ' ' + S.unit) : t('No bar')
   // The line under a set row (or a drop sub-row): shown on the first loaded row and whenever the
@@ -375,9 +379,10 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     const prev = p >= 0 ? loadSeq[p].load : null
     if (prev && sameLoad(prev, L)) return null
     // "+" between plates: "45 + 5 per side" reads as a sum, a dot did not (Boris, 2026-09-13).
-    const stack = L.plates.map(w => fmtPlate(w)).join(' + ')
-    const text = L.barOnly ? t('Bar only')
-      : L.kind === 'pairs' ? t('{0} per side', stack || '–') : t('Load {0}', stack || '–')
+    const stack = stackLabel(L.plates, fmtPlate)
+    const text = L.kind === 'bell' ? bellText(L, S.unit)
+      : L.barOnly ? t('Bar only')
+        : L.kind === 'pairs' ? (base > 0 && usesBar(ex) ? t('Bar {0} + {1} per side', fmtPlate(base) + ' ' + S.unit, stack || '–') : t('{0} per side', stack || '–')) : t('Load {0}', stack || '–')
     const d = prev && !dense ? plateDelta(prev.plates, L.plates) : null
     const moves = d ? [...d.strip.map(w => '−' + fmtPlate(w)), ...d.add.map(w => '+' + fmtPlate(w))] : []
     return <div className="plateline">

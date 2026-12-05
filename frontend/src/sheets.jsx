@@ -5,7 +5,7 @@ import { EXDB, EXIDX, BODYPARTS, isCardio, isBodyweightEq, allExercises, equipme
 import { activeProfile, exAvailable, ALL_EQUIPMENT, newProfile, profileEquipment, ACC_V } from './lib/equipment.js'
 import { fmtDate, fmtDateRange, fmtNum, fmtPlate, exerciseNameText, fmtVol, fmtDur, durPart, todayISO, isoOf, uid, exCount, routineCount, setsWorkCount, DAYN, DAYS, weekOrder, weekStartOf, weekDayOffset, MONTHS_LONG, ACCENTS } from './lib/format.js'
 import { lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, effectiveRoutineIds, workoutDay, workoutVolume, setsDone, setsDoneActive, setUnitsTotal, lastBW, sessionSections, setLabel, defaultConfig, cleanupSg, modeOf, effortOf, EFFORT, capEffort, stepEffort, isBw, isPerSide, sideReps, workSetsDone, applyIntensifierPlan, MAX_PLANNED_WARMUPS, NOTE_MAX } from './lib/history.js'
-import { usesBar, defaultBarWeight, hasBarOverride, isNoBar } from './lib/bar.js'
+import { usesBar, defaultBarWeight, hasBarOverride, isNoBar, barDefaultFor, ownBarDefault, withBarDefault } from './lib/bar.js'
 import { PLATE_SIZES, pairsOf, ownsPlates, withPlatePairs, withStandardPlates, withLoadKind, loadKindFor, baseWeightFor, dropGrid } from './lib/plates.js'
 import { toScale, rirOf, EFFORT_PRESETS, effortColor } from './lib/effort.js'
 import { beep, vibrate } from './lib/sound.js'
@@ -752,7 +752,7 @@ function BarWeightEditor({ ex, cfg, extra }) {
   const kind = loadKindFor(st, ctx)
   const explicit = hasBarOverride(st, ex.id)
   const noBar = bar && isNoBar(st, ex.id)
-  const def = defaultBarWeight(ex.eq, st.unit)
+  const def = barDefaultFor(st, ex.eq)
   const base = baseWeightFor(st, ex)
   // The kinds a pick would only be restating. With a `cfg` there is one: the same default the
   // rows derive. Without one the equipment decides — and for body-weight equipment that answer
@@ -867,6 +867,35 @@ function PlateInventorySheet({ close }) {
   </>
 }
 export const plateInventorySheet = () => ui().openSheet(close => <PlateInventorySheet close={close} />)
+
+// The bars this profile owns, per bar type (Settings → Equipment → Bars, lib/bar.js): a home
+// barbell of 15 kg set once here applies to every barbell lift's plate math and drops. An
+// exercise's own "Plate loading" setting still wins over it.
+const BAR_TYPES = [['barbell', 'Barbell'], ['olympic barbell', 'Olympic barbell'], ['ez barbell', 'EZ bar'], ['smith machine', 'Smith machine'], ['trap bar', 'Trap bar']]
+function BarDefaultsSheet({ close }) {
+  const st = useStore(s => s.S)
+  return <>
+    <h3>{t('Bars')}</h3>
+    <div className="muted small" style={{ marginBottom: 14 }}>
+      {t('What your own bars weigh. Every set row works out its plates from this.')}
+    </div>
+    {BAR_TYPES.map(([eq, label]) => {
+      const own = ownBarDefault(st, eq)
+      return <div key={eq} style={{ marginBottom: 10 }}>
+        <div className="row cfgrow" style={{ marginBottom: 2 }}>
+          <Stepper label={t(label) + ' (' + st.unit + ')'} value={barDefaultFor(st, eq)} step={0.5}
+            onChange={v => update(s => { s.barDefaults = withBarDefault(s, eq, v) })} />
+        </div>
+        {own != null && own !== defaultBarWeight(eq, st.unit)
+          ? <Button variant="ghost" className="dim" onClick={() => update(s => { s.barDefaults = withBarDefault(s, eq, null) })}>
+            {t('Back to the standard {0}', fmtPlate(defaultBarWeight(eq, st.unit)) + ' ' + st.unit)}</Button>
+          : <div className="small dim">{t('Standard')}</div>}
+      </div>
+    })}
+    <Button variant="primary" onClick={close}>{t('Done')}</Button>
+  </>
+}
+export const barDefaultsSheet = () => ui().openSheet(close => <BarDefaultsSheet close={close} />)
 
 // The dumbbells you own, for the profile's unit (Settings → Equipment → Dumbbells, issue #376):
 // a list of single bells, kept per unit like the plates (lib/dumbbells.js). With one, progression,

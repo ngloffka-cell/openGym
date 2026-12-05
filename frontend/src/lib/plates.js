@@ -10,10 +10,12 @@
 // Logged weights stay the total on the bar (or the added load). Everything here is display.
 
 import { EXIDX } from './exercises.js'
-import { usesBar, defaultBarWeight } from './bar.js'
+import { t } from './i18n-core.js'
+import { fmtPlate } from './format.js'
+import { usesBar, barDefaultFor } from './bar.js'
 import { isBw } from './history.js'
 import { weightIncrement } from './progression.js'
-import { ownedWeightsFor, ownedFloor } from './dumbbells.js'
+import { ownedWeightsFor, ownedFloor, loadableDumbbellsOf, fixedDumbbellsOf, dbLoadFor, bellsIn } from './dumbbells.js'
 
 /** The plate sizes the inventory editor lists, heaviest first, per unit. */
 export const PLATE_SIZES = {
@@ -208,7 +210,7 @@ export function baseWeightFor(S, exOrId) {
   if (!ex) return 0
   const own = S?.barWeights?.[ex.id]
   if (typeof own === 'number' && own >= 0) return own
-  return defaultBarWeight(ex.eq, S?.unit) ?? 0
+  return barDefaultFor(S, ex.eq) ?? 0
 }
 
 /**
@@ -234,6 +236,7 @@ export function rowLoad(kind, weight, base, inv) {
 /** Two rows load the same when their stacks match, both are (or are not) bar-only, and the same amount is missing. */
 export const sameLoad = (a, b) =>
   !!a && !!b && a.barOnly === b.barOnly && a.missing === b.missing
+  && a.fixed === b.fixed && a.handleOnly === b.handleOnly && a.each === b.each
   && a.plates.length === b.plates.length && a.plates.every((w, i) => w === b.plates[i])
 
 /**
@@ -260,4 +263,48 @@ export function dropGrid(S, cfg) {
     }
   }
   return weightIncrement(cfg, S?.unit === 'lb' ? 'lb' : 'kg')
+}
+
+// ---- building a loadable dumbbell --------------------------------------------------------------
+
+/**
+ * How to put one bell together for a dumbbell set, when the profile loads its own handles
+ * (lib/dumbbells.js loadable): the weight of one bell, and the discs on each side of its handle.
+ * `meaning` is how the set's weight is meant ('as' and 'each' are one bell; 'total' on two bells
+ * is both, so half each). A weight that is one of the fixed bells says so instead.
+ *   → { kind: 'bell', each, fixed } | { kind: 'bell', each, handleOnly } |
+ *     { kind: 'bell', each, plates, missing }   — null when there is nothing to build.
+ */
+export function bellBuild(S, cfg, weight, meaning = dbLoadFor(S, cfg)) {
+  if (exOf(cfg?.id)?.eq !== 'dumbbell' || !(num(weight) > 0)) return null
+  const l = loadableDumbbellsOf(S)
+  const bells = bellsIn(cfg)
+  const each = Math.round((meaning === 'total' && bells === 2 ? num(weight) / 2 : num(weight)) * 1000) / 1000
+  if (fixedDumbbellsOf(S).includes(each)) return { kind: 'bell', each, fixed: true, plates: [], missing: 0 }
+  if (!l || !(l.handle > 0)) return null
+  if (each <= l.handle + 1e-9) return { kind: 'bell', each, handleOnly: true, plates: [], missing: 0 }
+  // Discs for ONE side of one handle: each size is shared by both sides of every handle in use.
+  const inUse = Math.min(bells, l.handles)
+  const inv = Object.entries(l.plates).map(([w, n]) => ({ w: num(w), n: Math.floor(n / (2 * inUse)) })).filter(p => p.n > 0)
+  const { plates, missing } = plateStack((each - l.handle) / 2, inv)
+  return { kind: 'bell', each, plates, missing: Math.round(missing * 2 * 1000) / 1000 }
+}
+
+/** "10 + 2×2.5": a stack with repeated plates counted, heaviest first. */
+export function stackLabel(plates, fmt = String) {
+  const out = []
+  for (const w of plates || []) {
+    const last = out[out.length - 1]
+    if (last && last.w === w) last.n++
+    else out.push({ w, n: 1 })
+  }
+  return out.map(p => (p.n > 1 ? p.n + '×' + fmt(p.w) : fmt(p.w))).join(' + ')
+}
+
+/** What to pick up for one dumbbell set: a fixed bell, the bare handle, or the discs per side. */
+export function bellText(L, unit) {
+  const each = fmtPlate(L.each) + ' ' + unit
+  if (L.fixed) return t('Fixed dumbbell of {0}', each)
+  if (L.handleOnly) return t('Each dumbbell ({0}): empty handle', each)
+  return t('Each dumbbell ({0}): handle + {1} per side', each, stackLabel(L.plates, fmtPlate) || '–')
 }

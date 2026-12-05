@@ -49,11 +49,12 @@ export function dbLoadOf(value) {
 
 /**
  * What a weight means for this exercise right now: the routine's own choice (cfg.dbLoad), else
- * the exercise's default (S.dbLoad), else 'as' (as entered, today's behaviour).
+ * the exercise's default (S.dbLoad), else the profile's default for every bell (S.dbLoadDefault,
+ * Settings → Equipment), else 'as' (as entered, today's behaviour).
  */
 export function dbLoadFor(S, cfgOrId) {
   const cfg = typeof cfgOrId === 'string' ? { id: cfgOrId } : (cfgOrId || {})
-  return dbLoadOf(cfg.dbLoad) || dbLoadOf(S?.dbLoad?.[cfg.id]) || 'as'
+  return dbLoadOf(cfg.dbLoad) || dbLoadOf(S?.dbLoad?.[cfg.id]) || (isBellEx(cfg.id) && dbLoadOf(S?.dbLoadDefault)) || 'as'
 }
 
 /**

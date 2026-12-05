@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { exOr } from '../lib/exercises.js'
+import { usesBar } from '../lib/bar.js'
 import { clampIncline, hasIncline, inclineFits, INCLINE_MAX, INCLINE_STEP } from '../lib/incline.js'
 import { exerciseNameFor, t } from '../lib/i18n.js'
 import { fmtDate, fmtNum, fmtPlate } from '../lib/format.js'
-import { EFFORT, effortOf, modeOf } from '../lib/history.js'
+import { EFFORT, effortOf, modeOf, isBw } from '../lib/history.js'
 import { lastEntryFor, pinnedNoteFor, setsRepsOf } from '../lib/history.js'
 import { effortColor, rirOf } from '../lib/effort.js'
 import { progressionGuidance } from '../lib/progression-copy.js'
@@ -16,7 +17,7 @@ import {
 import { weightIncrement, stepWeight } from '../lib/progression.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { effortPickerSheet, exerciseDetailSheet, exerciseHistorySheet, exerciseNoteSheet, menuSheet, barWeightSheet } from '../sheets.jsx'
-import { baseWeightFor, inventoryFor, loadKindFor, rowLoad } from '../lib/plates.js'
+import { baseWeightFor, inventoryFor, loadKindFor, rowLoad, bellBuild, stackLabel, bellText } from '../lib/plates.js'
 import { ownedWeightsFor, stepOwned } from '../lib/dumbbells.js'
 import Icon from '../components/Icon.jsx'
 import { Button, Stepper } from '../components/ui.jsx'
@@ -97,12 +98,17 @@ function PlanBadge({ entry, mode }) {
 }
 
 function PlateBadge({ S, entry, set }) {
-  if (modeOf({ ...(entry.target || {}), id: entry.id }) !== 'reps') return null
-  const load = rowLoad(loadKindFor(S, { ...(entry.target || {}), id: entry.id }), set.w, baseWeightFor(S, entry.id), inventoryFor(S))
+  const cfg = { ...(entry.target || {}), id: entry.id }
+  if (modeOf(cfg) !== 'reps') return null
+  const kind = loadKindFor(S, cfg)
+  const ex = exOr(entry.id), base = baseWeightFor(S, entry.id)
+  const load = kind === 'none' && !isBw(cfg) ? bellBuild(S, cfg, set.w)
+    : rowLoad(kind, set.w, base, inventoryFor(S))
   if (!load) return null
-  const stack = load.plates.map(fmtPlate).join(' + ')
-  const text = load.barOnly ? t('Bar only')
-    : load.kind === 'pairs' ? t('{0} per side', stack || '–') : t('Load {0}', stack || '–')
+  const stack = stackLabel(load.plates, fmtPlate)
+  const text = load.kind === 'bell' ? bellText(load, S.unit)
+    : load.barOnly ? t('Bar only')
+    : load.kind === 'pairs' ? (base > 0 && usesBar(ex) ? t('Bar {0} + {1} per side', fmtPlate(base) + ' ' + S.unit, stack || '–') : t('{0} per side', stack || '–')) : t('Load {0}', stack || '–')
   return <span className="focus-badge plate"><Icon name="plate" />{text}{load.missing > 0 && <> · <span className="short">{t('{0} short', fmtPlate(load.missing) + ' ' + S.unit)}</span></>}</span>
 }
 
