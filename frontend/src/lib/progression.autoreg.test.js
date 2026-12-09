@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextPrescription, readSession, autoregulate } from './progression.js'
+import { nextPrescription, readSession, autoregulate, targetRirFor } from './progression.js'
 import { EXDB, isAssisted } from './exercises.js'
 
 // A plainly loaded upper-body lift, the same pick progression.test.js makes.
@@ -105,5 +105,29 @@ describe('autoregulate', () => {
     expect(autoregulate(p, { policy: 'linear', last: { rir: 0, rated: 3 }, weight: 60 })).toBe(p)
     const g = { kind: 'up', weight: 62.5 }
     expect(autoregulate(g, { policy: 'greyskull', last: { rir: 5, rated: 3, ok: true }, weight: 60 })).toBe(g)
+  })
+})
+
+describe('autoregulation — exercises prescribed to failure', () => {
+  const ONE = { id: LIFT, prog: 'double', sets: 1, reps: 12, repsMin: 8, inc: 2.5, lastToFailure: true }
+  const aim8 = { sets: 1, reps: 8, repsMin: 8 }
+  it('aims a single set to failure at RIR 0, several at 1, everything else at 2', () => {
+    expect(targetRirFor(ONE)).toBe(0)
+    expect(targetRirFor({ ...ONE, sets: 3 })).toBe(1)
+    expect(targetRirFor({ sets: 3 })).toBe(2)
+  })
+  it('does not hold the weight for a failure set that was meant to be one', () => {
+    const p = nextPrescription(hist([[40, [12, 0]]], { sets: 1, reps: 12, repsMin: 8 }), ONE)
+    expect(p).toMatchObject({ kind: 'up', weight: 42.5 })
+    expect(p.autoreg).toBeUndefined()
+  })
+  it('reads two reps left on a failure set as easy', () => {
+    const p = nextPrescription(hist([[40, [8, 2]]], aim8), ONE)
+    expect(p).toMatchObject({ kind: 'hold', reps: 10, autoreg: 'more-reps' })
+  })
+  it('still climbs one rep at a time when the set really went to failure', () => {
+    const p = nextPrescription(hist([[40, [8, 0]]], aim8), ONE)
+    expect(p).toMatchObject({ kind: 'hold', reps: 9 })
+    expect(p.autoreg).toBeUndefined()
   })
 })

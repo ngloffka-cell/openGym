@@ -757,7 +757,7 @@ export function nextPrescription(S, cfg, routine) {
   })()
   // Reported effort (RIR) tunes what the rule decided: a clean session taken to failure holds,
   // one with plenty left in the tank moves faster. No rating, no change.
-  return autoregulate(base, { policy, last, weight: w, inc, unit, harder, topped, assisted,
+  return autoregulate(base, { policy, last, weight: w, inc, unit, harder, topped, assisted, target: targetRirFor(cfg),
     range: policy === 'double' ? normalizeRepRange(cfg.reps || last.goal || 10, cfg.repsMin, repStep(cfg)) : null })
 }
 
@@ -781,8 +781,19 @@ export const AUTOREG_POLICIES = ['linear', 'double']
 // and a jump that size turns one easy day into a stalled week. Above this the single step stands.
 export const MAX_DOUBLE_JUMP = 0.1
 
+// The effort an exercise is MEANT to be done at. Most work aims at TARGET_RIR; an exercise
+// prescribed to failure ("Last set to failure", cfg.lastToFailure) aims lower — a single set to
+// failure at 0, several sets with the last one to failure at 1 on average. The thresholds above
+// are read relative to it, so a set taken to failure on purpose is the plan working, not a
+// reason to hold the weight.
+export function targetRirFor(cfg) {
+  if (cfg?.lastToFailure !== true) return TARGET_RIR
+  return (Number(cfg.sets) || 1) <= 1 ? 0 : 1
+}
+
 export function autoregulate(p, ctx) {
   const { policy, last, weight: w, inc, unit, harder, topped, assisted, range } = ctx || {}
+  const target = ctx?.target ?? TARGET_RIR
   if (!p || !last || !(last.rated > 0) || last.rir == null) return p
   if (assisted || !AUTOREG_POLICIES.includes(policy) || !(w > 0)) return p
   if (p.kind !== 'up' && p.kind !== 'hold') return p
@@ -792,11 +803,11 @@ export function autoregulate(p, ctx) {
 
   if (p.kind === 'up') {
     // The weight was going up off a clean session.
-    if (rir <= FAILURE_RIR) {
+    if (rir <= target - (TARGET_RIR - FAILURE_RIR)) {
       return { ...p, kind: 'hold', weight: w, ...(range ? { reps: range.reps } : {}), autoreg: 'consolidate',
         why: ['Every rep, but at failure (RIR {0}). Same weight once more to own it.', rir] }
     }
-    if (rir >= EASY_RIR && !topped(w)) {
+    if (rir >= target + (EASY_RIR - TARGET_RIR) && !topped(w)) {
       const up2 = harder(w, inc * 2)
       if (up2 > p.weight && (up2 - w) / w <= MAX_DOUBLE_JUMP) {
         return { ...p, weight: up2, autoreg: 'double-jump',
@@ -807,8 +818,8 @@ export function autoregulate(p, ctx) {
   }
 
   // hold: only double progression's climb through the range, off a session that made its aim.
-  if (policy !== 'double' || !range || !last.ok || rir <= TARGET_RIR) return p
-  const could = last.low + Math.floor(rir - TARGET_RIR)
+  if (policy !== 'double' || !range || !last.ok || rir <= target) return p
+  const could = last.low + Math.floor(rir - target)
   if (could > range.reps && !topped(w)) {
     const up = harder(w, inc)
     if (up > w) {
