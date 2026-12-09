@@ -56,6 +56,7 @@ import { buildSessionEntries, buildPlannedEntry, builtOutOfProgression } from '.
 import { finishCompare, finishCardio } from './lib/finish-compare.js'
 import { workoutFit, fitFileName } from './lib/fit-export.js'
 import { joinSessionNoProg } from './lib/session-noprog.js'
+import { shortenSession, sessionMinutes } from './lib/short-session.js'
 import { buildCombinedEntries, deriveSessionName } from './lib/session-merge.js'
 import { workoutsOn, backfillStart, backfillEnd, completeBackfill, historyAsOf, sessionHistory } from './lib/backfill.js'
 import { moveWorkout, sameWorkout, startTimeOf, durationMinOf, setWorkoutDuration, rebuildPrHistory, MAX_DURATION_MIN, endsInFuture } from './lib/workout-date.js'
@@ -2846,15 +2847,18 @@ export function DayNoteRow({ iso, note }) {
 /* ============================ workout lifecycle ============================ */
 // `routineIds` accepts `string | string[] | null` — `[r.id]` for one routine,
 // `effectiveRoutineIds(...)` for today's planned session, `[]` / null for explicit freestyle.
-export function startFlow(routineIds) {
+// `minutes` is the time there is today ("Short on time"): the session opens cut to fit it.
+export function startFlow(routineIds, { minutes = 0 } = {}) {
   // The weigh-in is a setting (Settings → During a workout, issue #137): off goes straight
   // into the session with no body weight on it, same as "Start without weighing in".
-  if (S().weighIn === false) { beginWorkout(routineIds, null); return }
-  bwSheet({ required: true, onDone: bw => beginWorkout(routineIds, bw) })
+  if (S().weighIn === false) { beginWorkout(routineIds, null, minutes); return }
+  bwSheet({ required: true, onDone: bw => beginWorkout(routineIds, bw, minutes) })
 }
-export function beginWorkout(routineIds, bw) {
+export function beginWorkout(routineIds, bw, minutes = 0) {
   const st = S()
-  const { entries, routineIds: rids, routines } = buildCombinedEntries(st, routineIds)
+  const { entries: planned, routineIds: rids, routines } = buildCombinedEntries(st, routineIds)
+  const entries = minutes > 0 ? shortenSession(planned, minutes, st.restSec).entries : planned
+  cleanupSg(entries)
   update(s => {
     s.active = {
       id: uid(), d: todayISO(), start: Date.now(),
@@ -2870,6 +2874,71 @@ export function beginWorkout(routineIds, bw) {
   })
   useUI.getState().stopRest()
   navToWorkout()
+}
+
+/* ============================ short on time ============================ */
+// How many minutes there are, and what the session becomes in them, before anything changes.
+const SHORT_MINUTES = [20, 30, 45]
+function ShortSession({ entries, locked, confirmLabel, onConfirm, close }) {
+  const st = useStore(s => s.S)
+  const [minutes, setMinutes] = useState(30)
+  const full = useMemo(() => sessionMinutes(entries, st.restSec), [entries, st.restSec])
+  const cut = useMemo(() => shortenSession(entries, minutes, st.restSec, locked), [entries, minutes, st.restSec, locked])
+  const same = cut.plan.every(p => p.keep === p.sets) && !cut.warmups
+  return <>
+    <h3>{t('Short on time')}</h3>
+    <div className="muted small" style={{ marginBottom: 12 }}>{t('Keeps what matters most and leaves the rest for another day. Your routine stays as it is.')}</div>
+    <Segmented value={minutes} onChange={setMinutes} options={SHORT_MINUTES.map(m => ({ value: m, label: t('{0} min', m) }))} />
+    <div className="small" style={{ margin: '12px 2px' }}>{same
+      ? (cut.fits ? t('It already fits: about {0} min.', full) : t('It cannot get any shorter: about {0} min.', full))
+      : t('About {0} min instead of {1}.', cut.minutes, full) + (cut.fits ? '' : ' ' + t('It cannot get any shorter.')) + (cut.warmups ? ' ' + t('Warm-up sets rest one minute at most.') : '')}</div>
+    <div className="list">{cut.plan.map((p, i) => <div key={i} className="item" style={p.keep || !p.sets ? undefined : { opacity: 0.5 }}>
+      <div className="grow"><div className={'tt ' + exerciseNameClass(exOr(p.id))} style={p.keep || !p.sets ? undefined : { textDecoration: 'line-through' }}>{exerciseNameFor(exOr(p.id))}</div></div>
+      <span className={'tag' + (p.keep && p.keep < p.sets ? ' acc' : '')}>{!p.keep && p.sets ? t('left out')
+        : p.keep < p.sets ? t('{0} of {1} sets', p.keep, p.sets) : tn('{0} set', '{0} sets', p.sets)}</span>
+    </div>)}</div>
+    <div style={{ height: 14 }} />
+    <Button variant="primary" onClick={() => { close(); onConfirm(minutes) }}>{confirmLabel}</Button>
+  </>
+}
+// Before starting: today's routines, cut as they start.
+export function shortStartSheet(routineIds) {
+  const { entries } = buildCombinedEntries(S(), routineIds)
+  ui().openSheet(close => <ShortSession entries={entries} locked={-1} close={close}
+    confirmLabel={t('Start')} onConfirm={minutes => startFlow(routineIds, { minutes })} />)
+}
+// In a running session: what is left of it. Anything with a logged set, and the exercise on
+// screen, stays. The minutes count from now.
+export function shortenActiveSheet() {
+  const A = S().active
+  if (!A || !A.entries.length) return
+  const entries = A.entries
+  ui().openSheet(close => <ShortSession entries={entries} locked={A.cur} close={close}
+    confirmLabel={t('Shorten workout')} onConfirm={minutes => shortenActive(A.id, minutes)} />)
+}
+function shortenActive(activeId, minutes) {
+  const st = S()
+  if (st.active?.id !== activeId) return
+  const before = structuredClone(st.active.entries)
+  const cur = st.active.cur
+  const { entries, plan, warmups } = shortenSession(st.active.entries, minutes, st.restSec, cur)
+  if (plan.every(p => p.keep === p.sets) && !warmups) return
+  // A hold in progress points at a row by its place in the list, so it stops; a rest keeps
+  // counting for the exercise that started it (Workout.jsx removeActiveExercise).
+  ui().stopWork()
+  for (let i = plan.length - 1; i >= 0; i--) if (!plan[i].keep && plan[i].sets) ui().shiftRestOwner(i + 1, -1)
+  const next = structuredClone(entries)
+  cleanupSg(next)
+  const nextCur = cur - plan.slice(0, cur).filter(p => !p.keep && p.sets).length
+  update(s => { s.active.entries = next; s.active.cur = nextCur }, true)
+  const after = JSON.stringify(next)
+  ui().toast(t('Workout shortened to fit {0} min.', minutes), { action: t('Undo'), onAction: () => {
+    const now = S().active
+    // Only while nothing has been logged or changed since: an undo must not lose a set.
+    if (now?.id !== activeId || JSON.stringify(now.entries) !== after) { toast(t('The workout changed since, so it stays as it is.')); return }
+    ui().stopRest()
+    update(s => { s.active.entries = before; s.active.cur = cur }, true)
+  } })
 }
 
 // "Repeat today" (#58): a saved workout's exercises as a new freestyle session dated today, each

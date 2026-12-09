@@ -2314,4 +2314,18 @@ export default {
   "Abs with the hips flexing: lower abs (ep. 073)": "Abdominales con flexión de cadera: abdomen inferior (ep. 073)",
   "Machine crunch: upper abs, easy to load (ep. 073)": "Crunch en máquina: abdomen superior, fácil de cargar (ep. 073)",
   "Kneeling crunch: upper abs, easy to load (ep. 073)": "Crunch de rodillas: abdomen superior, fácil de cargar (ep. 073)",
+  // --- short on time ---
+  'Short on time': 'Tengo poco tiempo',
+  'Keeps what matters most and leaves the rest for another day. Your routine stays as it is.': 'Deja lo más importante y saca el resto por hoy. Tu rutina no cambia.',
+  'It already fits: about {0} min.': 'Ya entra: unos {0} min.',
+  'It cannot get any shorter: about {0} min.': 'No se puede acortar más: unos {0} min.',
+  'It cannot get any shorter.': 'No se puede acortar más.',
+  'About {0} min instead of {1}.': 'Unos {0} min en vez de {1}.',
+  'Warm-up sets rest one minute at most.': 'Entre series de calentamiento descansas un minuto como máximo.',
+  'left out': 'fuera',
+  '{0} of {1} sets': '{0} de {1} series',
+  'Shorten workout': 'Acortar entrenamiento',
+  'Workout shortened to fit {0} min.': 'Entrenamiento acortado a {0} min.',
+  'The workout changed since, so it stays as it is.': 'El entrenamiento ya cambió, así que queda como está.',
+  'Cut what is left to the minutes you have': 'Ajusta lo que falta a los minutos que tienes',
 }
