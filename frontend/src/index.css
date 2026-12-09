@@ -541,6 +541,12 @@ h4.sec{
   font-weight:500;text-transform:capitalize;
 }
 .tag.acc{background:var(--acc-soft);color:var(--acc)}
+/* "Recommended by Jake" (lib/jake.js): the personal fork's coaching picks. Gold, so it never reads
+   as the accent "chosen" star beside it. */
+.tag.jake{background:color-mix(in srgb, var(--yellow) 18%, transparent);color:color-mix(in srgb, var(--yellow) 65%, var(--label));text-transform:none;font-weight:600}
+.jake-star{font-size:12px;display:inline-block;margin-inline-end:4px;vertical-align:-1px;color:var(--yellow)}
+.ss.jake-why{text-transform:none;color:var(--label-2)}
+.exnote.jake-note b{color:color-mix(in srgb, var(--yellow) 65%, var(--label))}
 /* Left / Right on a per-side row: one width for both (#322). The two hidden words share the
    visible one's grid cell, so the pill is as wide as the longer word. */
 .tag.sidepill{display:inline-grid;justify-items:center;flex:none}
