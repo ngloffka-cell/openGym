@@ -2328,4 +2328,6 @@ export default {
   'Workout shortened to fit {0} min.': 'Entrenamiento acortado a {0} min.',
   'The workout changed since, so it stays as it is.': 'El entrenamiento ya cambió, así que queda como está.',
   'Cut what is left to the minutes you have': 'Ajusta lo que falta a los minutos que tienes',
+  'Dumbbell {0}': 'Mancuerna de {0}',
+  'empty handle': 'barra vacía',
 }

@@ -7,6 +7,9 @@ import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
 import { exOr, betterWeight } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
+import PlateViz, { PlateMoves } from '../components/PlateViz.jsx'
+import { PERSONAL } from '../lib/demo.js'
+import { musclesOf, MUSCLE_NAME as MUSCLE_KEY_NAME } from '../lib/muscles.js'
 import { loadKindFor, baseWeightFor, inventoryFor, rowLoad as rowLoadOf, sameLoad, plateDelta, dropGrid, bellBuild, stackLabel, bellText } from '../lib/plates.js'
 import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, freestyleConfig, defaultConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, stepEffort, capEffort, cascadeWeight, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf } from '../lib/history.js'
 import { fmtNum, fmtPlate, exerciseNameText, fmtDate, fmtDaysAgo, todayISO, exCount, DAYN } from '../lib/format.js'
@@ -387,6 +390,16 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
         : L.kind === 'pairs' ? (base > 0 && usesBar(ex) ? t('Bar {0} + {1} per side', fmtPlate(base) + ' ' + S.unit, stack || '–') : t('{0} per side', stack || '–')) : t('Load {0}', stack || '–')
     const d = prev && !dense ? plateDelta(prev.plates, L.plates) : null
     const moves = d ? [...d.strip.map(w => '−' + fmtPlate(w)), ...d.add.map(w => '+' + fmtPlate(w))] : []
+    if (PERSONAL && (L.kind === 'pairs' || L.kind === 'single' || (L.kind === 'bell' && !L.fixed))) {
+      const lead = L.kind === 'bell' ? t('Dumbbell {0}', fmtPlate(L.each) + ' ' + S.unit) + (L.handleOnly ? ' · ' + t('empty handle') : '')
+        : L.barOnly ? t('Bar only') : L.kind === 'pairs' && base > 0 && usesBar(ex) ? t('Bar {0}', fmtPlate(base)) : null
+      return <div className="plateline pv-line">
+        {L.barOnly || L.handleOnly ? <span className="pv-lead">{lead}</span>
+          : <PlateViz plates={L.plates} unit={S.unit} lead={lead} tail={L.kind === 'single' ? null : t('per side')} />}
+        {L.missing > 0 && <span className="short">{t('{0} short', fmtPlate(L.missing) + ' ' + S.unit)}</span>}
+        {d && moves.length > 0 && <PlateMoves strip={d.strip} add={d.add} unit={S.unit} />}
+      </div>
+    }
     return <div className="plateline">
       <Icon name="plate" />
       <span>{text}{L.missing > 0 && <> · <span className="short">{t('{0} short', fmtPlate(L.missing) + ' ' + S.unit)}</span></>}</span>
@@ -669,15 +682,16 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
           chip — which halved the combined total for display — is gone: the split is no longer
           derived, it is what you enter. The tag only flags that this is per-side. */}
       {!cardio && isPerSide(cfg) && <span className="tag acc nocap"><Icon name="sides" />{t('Per side')}</span>}
+      {PERSONAL ? <MuscleTags ex={ex} /> : <>
       {(ex.tg || ex.bp) && <span className="tag">{t(MUSCLE_NAME[ex.tg] || ex.tg || ex.bp)}</span>}
-      {ex.eq && <span className="tag">{t(ex.eq)}</span>}
-      {best > 0 && <span className="tag nocap">{t('Best:')} {fmtNum(best)} {S.unit}</span>}
+      {ex.eq && <span className="tag">{t(ex.eq)}</span>}</>}
+      {!PERSONAL && best > 0 && <span className="tag nocap">{t('Best:')} {fmtNum(best)} {S.unit}</span>}
     </div>
     {/* Three notes can apply to one exercise and they are not interchangeable, so each keeps its
         own line and its own icon: the plan's instruction (cfg.note, from the routine), the
         standing fact about the movement (exNotes), and the message you pinned to yourself last
         session. Today's own note is edited through the button in the header and shown last. */}
-    {cfg.note && <div className="exnote">{cfg.note}</div>}
+    {cfg.note && (PERSONAL ? <FoldNote text={cfg.note} /> : <div className="exnote">{cfg.note}</div>)}
     {standingNote && <div className="exnote"><Icon name="info" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />{standingNote}</div>}
     {pinnedNote && <div className="exnote" style={{ color: 'var(--yellow)' }}>
       <Icon name="pin" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />
@@ -685,8 +699,8 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     </div>}
     {entry.note && <div className="exnote">{entry.note}</div>}
     {planLine}
-    {refLine}
-    {guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}
+    {!PERSONAL && refLine}
+    {!PERSONAL && guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}
       aria-label={t('Open exercise settings')} onClick={onProgressionSettings}>
       <Icon name={plan.kind === 'up' ? 'arrowUp' : plan.kind === 'deload' ? 'arrowDown' : 'lightbulb'} />
       <span><strong>{t(guidance.policyLabel)}</strong> · {t(...guidance.why)}</span>
@@ -1923,7 +1937,7 @@ function ActiveWorkout() {
       {editing
         ? <button className="iconbtn" aria-label={t('Close editor')} title={t('Close editor')} onClick={() => exitWorkoutEdit()}><Icon name="xmark" /></button>
         : <button className="iconbtn" aria-label={t('Minimize')} title={t('Minimize')} onClick={() => nav('/home')}><Icon name="chevronDown" /></button>}
-      <div className="whdr-mid"><div className="whdr-name">{A.name}</div><div className="sub">{(A.backfill || editing) ? fmtDate(A.d, true) : <Elapsed start={A.start} />} · {t('{0} sets', done + '/' + total)}</div></div>
+      <div className="whdr-mid"><div className="whdr-name">{A.name}</div><div className="sub">{(A.backfill || editing) ? fmtDate(A.d, true) : <Elapsed start={A.start} />} · {t('{0} sets', done + '/' + total)}</div>{PERSONAL && <HeaderRest />}</div>
       <button className="iconbtn" aria-label={t('Workout options')} title={t('Workout options')} onClick={openViewMenu}><Icon name="more" /></button>
       <button className="btn primary pill whdr-finish" aria-label={editing ? t('Save changes') : undefined}
         onClick={() => (editing ? finishWorkout() : finishWorkoutSheet({ onDiscard: discardWorkout }))}>{editing ? t('Save') : t('Finish')}</button>
@@ -2094,4 +2108,27 @@ function ActiveWorkout() {
 export default function Workout() {
   const active = useStore(s => s.S.active)
   return active ? <ActiveWorkout /> : <StartChooser />
+}
+
+// Personal build: the muscles an exercise works most, to think about them during the set.
+// The main ones bright, then up to three helpers.
+function MuscleTags({ ex }) {
+  const m = Object.entries(musclesOf(ex) || {}).filter(([k]) => MUSCLE_KEY_NAME[k] && k !== 'cardiovascular system')
+  const main = m.filter(([, v]) => v >= 1), help = m.filter(([, v]) => v < 1).sort((a, b) => b[1] - a[1]).slice(0, 3)
+  return <>
+    {main.map(([k]) => <span key={k} className="tag mus-main">{t(MUSCLE_KEY_NAME[k])}</span>)}
+    {help.map(([k]) => <span key={k} className="tag mus-help">{t(MUSCLE_KEY_NAME[k])}</span>)}
+  </>
+}
+// A coach's note in one line; a tap opens the rest.
+function FoldNote({ text }) {
+  const [open, setOpen] = useState(false)
+  return <button type="button" className={'exnote fold' + (open ? ' open' : '')} onClick={() => setOpen(o => !o)}>{text}</button>
+}
+// The rest still to go, big, under the workout's name: where the eye already is.
+function HeaderRest() {
+  const tm = useUI(s => s.timer)
+  if (!tm || tm.ready) return null
+  const m = Math.floor(tm.left / 60) + ':' + String(tm.left % 60).padStart(2, '0')
+  return <div className={'hdr-rest' + (tm.left <= 5 && !tm.paused ? ' soon' : '')}>{t('Rest')} {m}</div>
 }

@@ -1,3 +1,4 @@
+import { PERSONAL } from './lib/demo.js'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
@@ -3475,7 +3476,7 @@ function FinishSummary({ w, prs, e1prs = [], close }) {
     <CardioDone st={st} w={w} />
     {/* The moment for a progress photo or the clip of a set: the workout is already saved, so
         what is added here goes straight onto its record. */}
-    <div style={{ textAlign: 'start' }}><WorkoutMediaSection w={w} hint /></div>
+    {!PERSONAL && <div style={{ textAlign: 'start' }}><WorkoutMediaSection w={w} hint /></div>}
     <Button variant="primary" onClick={() => closeThenNav(close, '/home')}>{t('Nice!')}</Button>
   </div>
 }

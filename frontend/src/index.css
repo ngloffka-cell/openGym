@@ -2141,3 +2141,29 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 [dir="rtl"] *{letter-spacing:0}
 .exfix-link{display:inline-flex;align-items:center;gap:5px;margin:14px 0 4px;color:var(--label-3);text-decoration:none}
 .list .similar-label{margin:16px 2px 6px;grid-column:1/-1}
+
+/* ---- Personal build: a quieter workout screen with bigger targets ---- */
+.pv-line{flex-wrap:wrap;row-gap:4px}
+.pv{display:inline-flex;align-items:flex-end;gap:3px}
+.pv-lead,.pv-tail{font-size:12px;color:var(--dim);align-self:center;white-space:nowrap}
+.pv-lead{margin-inline-end:4px}
+.pv-tail{margin-inline-start:6px}
+.pv-sleeve{width:14px;height:6px;border-radius:2px;background:var(--surface-3);align-self:center;margin-bottom:12px}
+.pv-p{display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.pv-p i{display:block;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.pv-p b{font-size:10px;font-weight:600;color:var(--label);font-variant-numeric:tabular-nums;line-height:1}
+.pv-moves{display:inline-flex;gap:4px;margin-inline-start:auto;align-self:center}
+.pv-mv{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;color:#111;font-variant-numeric:tabular-nums}
+.pv-mv.off{background:transparent;border:2px solid;color:var(--dim);text-decoration:line-through}
+.tag.mus-main{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--acc);font-weight:600}
+.tag.mus-help{background:transparent;box-shadow:inset 0 0 0 1px var(--surface-3);color:var(--dim)}
+.exnote.fold{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;text-align:start;font:inherit;color:inherit;border:0;cursor:pointer}
+.exnote.fold.open{white-space:normal}
+.hdr-rest{margin-top:4px;font-size:22px;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.1}
+.hdr-rest.soon,#timer.rest.soon .t{color:var(--orange)}
+#timer.rest.soon .bar i{background:var(--orange)}
+body.personal #timer .bar{height:6px}
+body.personal #timer.rest .t{font-size:40px}
+body.personal .setrow .stp button{height:50px}
+body.personal .setrow .stp .val,body.personal .setrow .stp input{font-size:22px}
+body.personal .setrow .chk{width:40px;height:40px;font-size:20px}

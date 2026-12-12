@@ -6,10 +6,12 @@ import { useStore } from './store/useStore.js'
 import { startMediaSync } from './lib/media-sync.js'
 import { startNativeKeyboard } from './lib/native-keyboard.js'
 import './index.css'
+import { PERSONAL } from './lib/demo.js'
 
 // App.jsx restores per-route scroll itself; the browser's own attempt races it.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
 
+if (PERSONAL) document.body.classList.add('personal')
 createRoot(document.getElementById('root')).render(
   <StrictMode><App /></StrictMode>
 )

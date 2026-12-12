@@ -121,7 +121,7 @@ const runWork = (set, get) => {
       if (done) done(wk.total - left, { chimed: seenLive && !wk.alerted })
       return
     }
-    if (left <= 3) beep(snd, 660, 0.1)
+    if (left <= 5) beep(snd, left === 1 ? 990 : 660, 0.12)
     set({ work: { ...wk, left } })
   }
   workInt = setInterval(workTick, 1000)
