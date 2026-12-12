@@ -1283,7 +1283,7 @@ function AccentSwatches({ S, update }) {
   </>
 }
 
-function EquipmentCard({ S, update }) {
+export function EquipmentCard({ S, update }) {
   const profiles = S.equipProfiles || []
   const remove = p => confirmSheet({
     title: t('Delete profile?'), message: t('"{0}" and its equipment list will be removed.', p.name),

@@ -15,11 +15,18 @@ import ExerciseViewToggle from '../components/ExerciseViewToggle.jsx'
 import { Button } from '../components/ui.jsx'
 import { tappable, useRevealActiveChip } from '../lib/use-sheet-keyboard.js'
 import { useAutoMore } from '../lib/use-auto-more.js'
+import { PERSONAL } from '../lib/demo.js'
+import { EquipmentCard } from './Settings.jsx'
 import { isFav, sortFavouritesFirst, sortYoursFirst, usageOf } from '../lib/favourites.js'
 
 export default function Library() {
   const nav = useNavigate()
   const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  // Personal build: the equipment you own is set here, beside the exercises it decides, not
+  // three levels deep in Settings. Remembered for the session, so a sheet closing keeps the tab.
+  const [tab, setTab] = useState(() => sessionStorage.getItem('lib_tab') || 'ex')
+  const pickTab = v => { sessionStorage.setItem('lib_tab', v); setTab(v) }
   const [q, setQ] = useState('')
   const [bp, setBp] = useState('')
   const [eq, setEq] = useState('')
@@ -76,6 +83,11 @@ export default function Library() {
         ? tn('{1} animated exercises + 1 of your own', '{1} animated exercises + {0} of your own', ownCount, EXDB.length)
         : t('{0} exercises with animations', EXDB.length)}</div>
     </div>
+    {PERSONAL && <div className="seg lib-seg" role="tablist">
+      <button role="tab" aria-selected={tab === 'ex'} className={tab === 'ex' ? 'on' : ''} onClick={() => pickTab('ex')}><Icon name="list" />{t('Exercises')}</button>
+      <button role="tab" aria-selected={tab === 'eq'} className={tab === 'eq' ? 'on' : ''} onClick={() => pickTab('eq')}><Icon name="kettlebell" />{t('My equipment')}</button>
+    </div>}
+    {PERSONAL && tab === 'eq' ? <div className="lib-equip"><EquipmentCard S={S} update={update} /></div> : <>
     <div className="search-row" style={{ marginBottom: 10 }}><div className={'search' + (narrowed ? ' has-count' : '') + (q ? ' has-clear' : '')}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
       <input className="input" placeholder={t('Search…')} value={q} onChange={e => { setQ(e.target.value); setShown(40) }} />
       {narrowed && <span className="search-count" role="status" aria-label={exCount(f.length)}>{fmtNum(f.length)}</span>}
@@ -115,6 +127,7 @@ export default function Library() {
       {similar.map(row)}
     </div>
     {f.length > shown && <><div style={{ height: 10 }} /><Button ref={moreRef} onClick={() => setShown(s => s + 40)}>{t('Show more')}</Button></>}
+    </>}
   </>
 }
 

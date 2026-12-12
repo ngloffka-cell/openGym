@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState } from 'react'
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react'
 import SwipeCards from '../components/SwipeCards.jsx'
 import SwipeRow from '../components/SwipeRow.jsx'
 import { useNavigate } from 'react-router-dom'
@@ -8,6 +8,8 @@ import { useUI } from '../store/useUI.js'
 import { exOr, betterWeight } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
 import PlateViz, { PlateMoves } from '../components/PlateViz.jsx'
+import LineChart from '../components/LineChart.jsx'
+import { e1rmSeries } from '../lib/onerm.js'
 import { PERSONAL } from '../lib/demo.js'
 import { musclesOf, MUSCLE_NAME as MUSCLE_KEY_NAME } from '../lib/muscles.js'
 import { loadKindFor, baseWeightFor, inventoryFor, rowLoad as rowLoadOf, sameLoad, plateDelta, dropGrid, bellBuild, stackLabel, bellText } from '../lib/plates.js'
@@ -196,6 +198,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   // same one the rows and the progression line were built from (#216).
   const last = lastEntryFor(H, entry.id, entry.rid)
   const standingNote = exNoteFor(S, entry.id)
+  const [showInfo, setShowInfo] = useState(false)
   // Only worth surfacing while there is still work left: once the exercise is finished, a note
   // telling you what to do in it is behind you, and the block is already long.
   const pinnedNote = entry.sets.some(s => !s.done) ? pinnedNoteFor(S, entry.id) : null
@@ -656,6 +659,8 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
       <div className="row" style={{ gap: 2, flex: 'none' }}>
         {entry.note && <button className="iconbtn" aria-label={t('Note')} title={t('Note')} style={{ color: 'var(--acc)' }}
           onClick={() => exerciseNoteSheet(entryIdx)}><Icon name="note" /></button>}
+        {PERSONAL && !dense && (cfg.note || standingNote) && <button className="iconbtn" aria-label={t('Exercise notes')} title={t('Exercise notes')}
+          aria-expanded={showInfo} style={showInfo ? { color: 'var(--acc)' } : undefined} onClick={() => setShowInfo(v => !v)}><Icon name="info" /></button>}
         <button className="iconbtn" aria-label={t('More')} title={t('More')} onClick={openMore}><Icon name="more" /></button>
       </div>
     </div>
@@ -691,13 +696,14 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
         own line and its own icon: the plan's instruction (cfg.note, from the routine), the
         standing fact about the movement (exNotes), and the message you pinned to yourself last
         session. Today's own note is edited through the button in the header and shown last. */}
-    {cfg.note && (PERSONAL ? <FoldNote text={cfg.note} /> : <div className="exnote">{cfg.note}</div>)}
-    {standingNote && <div className="exnote"><Icon name="info" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />{standingNote}</div>}
+    {cfg.note && (!PERSONAL || showInfo) && <div className="exnote">{cfg.note}</div>}
+    {standingNote && (!PERSONAL || showInfo) && <div className="exnote"><Icon name="info" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />{standingNote}</div>}
     {pinnedNote && <div className="exnote" style={{ color: 'var(--yellow)' }}>
       <Icon name="pin" style={{ fontSize: 13, marginInlineEnd: 5, verticalAlign: '-2px' }} />
       {t('From {0}:', fmtDate(pinnedNote.d, true))} {pinnedNote.note}
     </div>}
     {entry.note && <div className="exnote">{entry.note}</div>}
+    {PERSONAL && <ExProgress S={S} exId={ex.id} unit={S.unit} />}
     {planLine}
     {!PERSONAL && refLine}
     {!PERSONAL && guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}
@@ -2120,15 +2126,54 @@ function MuscleTags({ ex }) {
     {help.map(([k]) => <span key={k} className="tag mus-help">{t(MUSCLE_KEY_NAME[k])}</span>)}
   </>
 }
-// A coach's note in one line; a tap opens the rest.
-function FoldNote({ text }) {
-  const [open, setOpen] = useState(false)
-  return <button type="button" className={'exnote fold' + (open ? ' open' : '')} onClick={() => setOpen(o => !o)}>{text}</button>
-}
 // The rest still to go, big, under the workout's name: where the eye already is.
 function HeaderRest() {
   const tm = useUI(s => s.timer)
   if (!tm || tm.ready) return null
   const m = Math.floor(tm.left / 60) + ':' + String(tm.left % 60).padStart(2, '0')
   return <div className={'hdr-rest' + (tm.left <= 5 && !tm.paused ? ' soon' : '')}>{t('Rest')} {m}</div>
+}
+
+// Personal build: this exercise's curve, where the coach's note used to sit (the note is behind
+// the ⓘ in the header now). Estimated 1RM per session — the one number that rises whether you
+// added weight or reps — and, for a body-weight lift with no load, the best set's reps. The last
+// dozen sessions, so the slope you see is the recent one.
+function ExProgress({ S, exId, unit }) {
+  const data = useMemo(() => {
+    let pts = e1rmSeries(S, exId).map(p => ({ ...p, y: Math.round(p.y * 10) / 10 }))
+    let kind = 'e1rm'
+    if (pts.length < 2) {
+      const reps = []
+      ;(S.workouts || []).forEach(w => {
+        let best = 0
+        ;(w.entries || []).forEach(e => { if (e.id === exId) (e.sets || []).forEach(x => { if (x.done && !isWarmupRow(x) && x.r > best) best = x.r }) })
+        if (best > 0) reps.push({ t: w.start || new Date(w.d).getTime(), d: w.d, y: best })
+      })
+      if (reps.length > pts.length) { pts = reps; kind = 'reps' }
+    }
+    return { pts: pts.slice(-12), kind }
+  }, [S.workouts, exId])
+  const { pts, kind } = data
+  if (!pts.length) return null
+  const u = kind === 'reps' ? t('reps') : unit
+  const last = pts[pts.length - 1], first = pts[0]
+  if (pts.length < 2) return <div className="exprog one small muted">{t('First mark: {0}. The curve starts next session.', fmtNum(last.y) + ' ' + u)}</div>
+  const diff = Math.round((last.y - first.y) * 10) / 10
+  const record = last.y >= Math.max(...pts.map(p => p.y)) && last.y > first.y
+  return <div className="exprog">
+    <div className="exprog-hd">
+      <div>
+        <div className="exprog-lbl">{kind === 'reps' ? t('Best set, reps') : t('Estimated strength (1RM)')}</div>
+        <div className="exprog-val">{fmtNum(last.y)} <span>{u}</span></div>
+      </div>
+      <div className="exprog-side">
+        {record && <span className="tag exprog-rec"><Icon name="trophy" />{t('Record')}</span>}
+        <span className={'exprog-diff' + (diff > 0 ? ' up' : diff < 0 ? ' down' : '')}>
+          {(diff > 0 ? '+' : diff < 0 ? '−' : '±') + fmtNum(Math.abs(diff)) + ' ' + u}
+        </span>
+        <span className="exprog-since">{t('since {0}', fmtDate(first.d, true))}</span>
+      </div>
+    </div>
+    <div className="chart"><LineChart points={pts} h={56} unit={u} axes={false} /></div>
+  </div>
 }
