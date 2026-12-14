@@ -15,7 +15,8 @@ import { useConnectionTrouble } from '../components/SyncBanner.jsx'
 import { Button } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { glyphOf } from '../lib/glyphs.js'
-import { HeroToday, WeekCard, StrengthCard, ActivityCard, PrincipleCard, greeting } from '../components/HomePersonal.jsx'
+import { HeroToday, WeekCard, StrengthCard, QuoteLine, greeting } from '../components/HomePersonal.jsx'
+import Heatmap from '../components/Heatmap.jsx'
 import { dayNoteOf } from '../lib/day-notes.js'
 
 // Home = what to do now + a quick glance. Deep charts & history live in Stats.
@@ -158,6 +159,7 @@ export default function Home() {
         <div><h1>{greeting()}</h1><div className="sub">{today.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
         <button className="iconbtn" onClick={() => nav('/settings')} aria-label={t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
       </div>
+      <QuoteLine ids={routine ? todayRoutines.flatMap(r => r.ex.map(e => e.id)) : []} />
       <HeroToday S={S} state={heroState}
         routineIds={heroState === 'ready' ? effectiveRoutineIds(S, todayISO()) : null}
         name={S.active ? S.active.name : doneToday ? (doneToday.name || t('Workout done')) : routine ? todayName : null}
@@ -168,9 +170,13 @@ export default function Home() {
         <Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
       </div>}
       <WeekCard done={doneThisWeek} planned={plannedPerWeek} goal={S.weeklyGoal} streak={streakWeeks(S)}>{weekBody}</WeekCard>
+      <div className="card">
+        <h2>{t('Activity (last 12 months)')}</h2>
+        <Heatmap S={S} metric={S.heatmapMetric === 'vol' ? 'vol' : 'time'}
+          onMetricChange={metric => useStore.getState().update(s => { s.heatmapMetric = metric })}
+          onDay={iso => calendarSheet(iso)} />
+      </div>
       <StrengthCard S={S} />
-      <ActivityCard S={S} />
-      <PrincipleCard />
       {bw && bwCard}
     </div>
   }

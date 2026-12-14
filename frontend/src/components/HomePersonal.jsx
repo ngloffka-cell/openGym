@@ -14,6 +14,9 @@ import { isWarmupRow } from '../lib/workout-model.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
 import { sessionMinutes } from '../lib/short-session.js'
 import Icon from './Icon.jsx'
+import { Thumb } from './Media.jsx'
+import { jakeWhy } from '../lib/jake.js'
+import { workoutAt } from '../lib/history.js'
 import { Button } from './ui.jsx'
 import { useUI } from '../store/useUI.js'
 import { useStore } from '../store/useStore.js'
@@ -38,7 +41,12 @@ export function HeroToday({ S, routineIds, name, state, onStart, onShort, onOthe
       if (MUSCLE_NAME[k] && k !== 'cardiovascular system') score[k] = (score[k] || 0) + v
     }))
     const muscles = Object.entries(score).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k)
-    return { n: entries.length, sets, min: sessionMinutes(entries, S.restSec), muscles, names: entries.map(e => shortName(e.id)) }
+    // Time: your own when this routine has been done before (the median of its last three,
+    // so one interrupted session does not skew it), else the estimate from sets, reps and rests.
+    const past = (S.workouts || []).filter(w => routineIds.length === 1 && (Array.isArray(w.routineIds) ? w.routineIds : [w.routineId]).includes(routineIds[0]) && w.end > w.start)
+      .slice(-3).map(w => (w.end - w.start) / 60000).sort((a, b) => a - b)
+    const own = past.length >= 2 ? Math.round(past[Math.floor(past.length / 2)]) : null
+    return { n: entries.length, sets, min: own ?? sessionMinutes(entries, S.restSec), ownTime: own != null, muscles: muscles.slice(0, 4), ids: entries.map(e => e.id) }
   }, [S, routineIds])
 
   const label = state === 'active' ? t('In progress') : state === 'done' ? t('Done today') : info ? t('Today') : t('Rest day')
@@ -49,10 +57,10 @@ export function HeroToday({ S, routineIds, name, state, onStart, onShort, onOthe
       <div className="hero-meta">
         <span><Icon name="dumbbell" />{t('{0} exercises', info.n)}</span>
         <span><Icon name="list" />{t('{0} sets', info.sets)}</span>
-        {info.min > 0 && <span><Icon name="clock" />~{info.min} min</span>}
+        {info.min > 0 && <span title={info.ownTime ? t('Your recent sessions') : t('Estimated')}><Icon name="clock" />~{info.min} min</span>}
       </div>
+      <div className="hero-thumbs">{info.ids.map((id, i) => <div key={i} className="hero-th" title={shortName(id)}><Thumb ex={exOr(id)} /></div>)}</div>
       <div className="hero-mus">{info.muscles.map(k => <span key={k} className="tag">{t(MUSCLE_NAME[k])}</span>)}</div>
-      <div className="hero-ex">{info.names.join(' · ')}</div>
     </>}
     {!info && state !== 'active' && nextLabel && <div className="hero-ex">{nextLabel}</div>}
     {state === 'done' && <div className="hero-ex">{t('Session logged. Rest, eat, sleep: that is where you grow.')}</div>}
@@ -109,29 +117,45 @@ export function WeekCard({ done, planned, streak, goal: own, children }) {
   </div>
 }
 
-/** Strength: the estimated 1RM curves of the lifts you train now, and the records. */
+/** Strength: the weight you actually lift for a working set, lift by lift — the heaviest work
+ *  set of each session and its reps — and how it moved over about two months. */
+function workSeries(S, id) {
+  const pts = []
+  for (const w of S.workouts || []) {
+    let top = -1, reps = 0
+    for (const e of w.entries || []) {
+      if (e?.id !== id) continue
+      for (const s of e.sets || []) {
+        if (!s?.done || isWarmupRow(s) || !(Number(s.r) > 0)) continue
+        const kg = Number(s.w) || 0, r = Math.round(Number(s.r))
+        if (kg > top || (kg === top && r > reps)) { top = kg; reps = r }
+      }
+    }
+    if (top >= 0) pts.push({ t: workoutAt(w), d: w.d, w: top, r: reps, y: top > 0 ? top : reps })
+  }
+  return pts
+}
 export function StrengthCard({ S }) {
   const data = useMemo(() => {
     const now = Date.now()
-    const ids = new Set((S.routines || []).flatMap(r => (r.ex || []).map(e => e.id)))
+    const ids = [...new Set((S.routines || []).flatMap(r => (r.ex || []).map(e => e.id)))]
     const lifts = []
     ids.forEach(id => {
-      const pts = e1rmSeries(S, id)
-      if (pts.length < 2) return
+      const pts = workSeries(S, id)
+      if (pts.length < 2 || !(pts.at(-1).w > 0)) return
       const last = pts[pts.length - 1]
-      // Against about two months ago: the oldest point inside 8 weeks, else the first one.
       const base = pts.find(p => p.t >= now - 56 * DAY && p !== last) || pts[0]
-      lifts.push({ id, pts: pts.slice(-10), last, base, pct: base.y ? (last.y - base.y) / base.y * 100 : 0 })
+      lifts.push({ id, pts: pts.slice(-10), last, base, dw: Math.round((last.w - base.w) * 100) / 100 })
     })
-    lifts.sort((a, b) => b.last.y - a.last.y)
-    // Records in the last 30 days, across everything logged: a session that beat every earlier one.
+    lifts.sort((a, b) => b.last.w - a.last.w)
+    // Records in the last 30 days: a session whose working weight beat every earlier one.
     const all = new Set((S.workouts || []).flatMap(w => (w.entries || []).map(e => e.id)))
     let records = 0
     all.forEach(id => {
       let best = 0
-      e1rmSeries(S, id).forEach((p, i) => { if (p.y > best) { if (i > 0 && p.t >= now - 30 * DAY) records++; best = p.y } })
+      workSeries(S, id).forEach((p, i) => { if (p.w > best) { if (i > 0 && p.t >= now - 30 * DAY) records++; best = p.w } })
     })
-    return { lifts: lifts.slice(0, 4), records }
+    return { lifts: lifts.slice(0, 5), records }
   }, [S.workouts, S.routines])
   if (!data.lifts.length) return null
   return <div className="card strength">
@@ -141,12 +165,12 @@ export function StrengthCard({ S }) {
     </div>
     {data.lifts.map(l => <div key={l.id} className="lift">
       <div className="lift-n">{shortName(l.id)}<span>{t('since {0}', fmtDate(l.base.d, true))}</span></div>
-      <Spark pts={l.pts} up={l.pct >= 0} />
-      <div className="lift-v">{fmtNum(Math.round(l.last.y))}<span> {S.unit}</span>
-        <div className={'lift-d' + (l.pct > 0.5 ? ' up' : l.pct < -0.5 ? ' down' : '')}>{(l.pct >= 0 ? '+' : '−') + Math.abs(Math.round(l.pct)) + '%'}</div>
+      <Spark pts={l.pts} up={l.dw >= 0} />
+      <div className="lift-v">{fmtNum(l.last.w)}<span> {S.unit} × {l.last.r}</span>
+        <div className={'lift-d' + (l.dw > 0 ? ' up' : l.dw < 0 ? ' down' : '')}>{(l.dw > 0 ? '+' : l.dw < 0 ? '−' : '±') + fmtNum(Math.abs(l.dw)) + ' ' + S.unit}</div>
       </div>
     </div>)}
-    <div className="small dim" style={{ marginTop: 6 }}>{t('Estimated 1RM: it rises whether you add weight or reps.')}</div>
+    <div className="small dim" style={{ marginTop: 6 }}>{t('Your heaviest working set last session, and how it moved.')}</div>
   </div>
 }
 
@@ -162,45 +186,11 @@ function Spark({ pts, up }) {
   </svg>
 }
 
-/** Twelve weeks of hard sets (work sets done, warm-ups out), this week lit. */
-export function ActivityCard({ S }) {
-  const weeks = useMemo(() => {
-    const ws = weekStartOf(S)
-    const cur = startOfWeek(isoOf(new Date()), ws).getTime()
-    const out = Array.from({ length: 12 }, (_, i) => ({ t: cur - (11 - i) * 7 * DAY, sets: 0, n: 0 }))
-    ;(S.workouts || []).forEach(w => {
-      const k = Math.round((startOfWeek(w.d, ws).getTime() - out[0].t) / (7 * DAY))
-      if (k < 0 || k > 11) return
-      out[k].n++
-      ;(w.entries || []).forEach(e => (e.sets || []).forEach(s => {
-        if (s.done && !isWarmupRow(s)) out[k].sets++
-      }))
-    })
-    return out
-  }, [S.workouts, S.weekStart])
-  const max = Math.max(...weeks.map(w => w.sets), 1)
-  const total = weeks.reduce((n, w) => n + w.n, 0)
-  const thisW = weeks[11], lastW = weeks[10]
-  return <div className="card activity">
-    <div className="row between" style={{ marginBottom: 10 }}>
-      <h2 style={{ margin: 0 }}>{t('Activity')}</h2>
-      <span className="small dim">{t('{0} workouts in 12 weeks', total)}</span>
-    </div>
-    <div className="bars">
-      {weeks.map((w, i) => <div key={i} className={'bar' + (i === 11 ? ' now' : '')} title={t('{0} sets', w.sets)}>
-        <i style={{ height: Math.max(w.sets ? 6 : 2, w.sets / max * 64) }} />
-      </div>)}
-    </div>
-    <div className="row between small" style={{ marginTop: 8 }}>
-      <span className="dim">{t('Hard sets per week')}</span>
-      <span><b>{thisW.sets}</b> <span className="dim">{t('this week')} · {lastW.sets} {t('last week')}</span></span>
-    </div>
-  </div>
-}
-
-// The plan's principles, one a day. Written for this app as a summary of the plan it follows
-// (opengym-coach/FILOSOFIA.md), not quotes of anyone.
-const PRINCIPLES = [
+// A line from the plan's philosophy, one a day, in italics and nothing else. On a training day
+// it is about one of today's exercises when the philosophy has something to say about it (the
+// "Recommended by Jake" reasons, lib/jake.js, with their episode); otherwise one of the plan's
+// ideas. Paraphrases of the podcast's topics and the plan, never quotes of anyone.
+const IDEAS = [
   'Few sets, but real ones: the last one to failure.',
   'Hit the top of the rep range on every set, then add weight.',
   'Stable exercises let you reach failure safely.',
@@ -210,10 +200,12 @@ const PRINCIPLES = [
   'Rate the RIR: it sets next time’s weight.',
   'Sleep and protein: the muscle grows outside the gym.'
 ]
-export function PrincipleCard() {
-  const i = Math.floor(Date.now() / DAY) % PRINCIPLES.length
-  return <div className="card principle">
-    <Icon name="lightbulb" />
-    <div><div className="hero-lbl" style={{ color: 'var(--yellow)' }}>{t('Principle of the day')}</div><div>{t(PRINCIPLES[i])}</div></div>
-  </div>
+export function QuoteLine({ ids }) {
+  const day = Math.floor(Date.now() / DAY)
+  const picks = (ids || []).map(jakeWhy).filter(Boolean)
+  const pool = [...picks, ...picks, ...IDEAS]   // today's exercises come up twice as often
+  const raw = t(pool[day % pool.length])
+  const m = raw.match(/^(.*?)\s*\(([^)]*(?:ep\.|Beardsley)[^)]*)\)\s*$/)
+  const text = m ? m[1] : raw, src = m ? m[2] : null
+  return <div className="quote"><em>{text}</em>{src && <span className="quote-src">{src}</span>}</div>
 }

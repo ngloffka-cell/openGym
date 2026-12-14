@@ -1,4 +1,5 @@
 import { PERSONAL } from './lib/demo.js'
+import { reviewSession } from './lib/session-review.js'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
@@ -3459,6 +3460,28 @@ function CardioDone({ st, w }) {
   </div>
 }
 
+// Personal build: how each lift went against the plan, and what next time does about it
+// (lib/session-review.js — rules over the numbers already logged, no AI).
+const REVIEW_TONE = { record: ['trophy', 'var(--yellow)'], up: ['arrowUp', 'var(--green)'], hold: ['repeat', 'var(--label-2,var(--dim))'], down: ['arrowDown', 'var(--orange)'], first: ['flag', 'var(--blue)'] }
+function SessionReview({ st, w }) {
+  const rows = useMemo(() => { try { return reviewSession(st, w) } catch { return [] } }, [w])
+  if (!rows.length) return null
+  const fmt = a => (typeof a === 'number' ? fmtNum(a) : a)
+  return <div style={{ textAlign: 'start', marginBottom: 14 }}>
+    <h4 className="sec">{t('How it went')}</h4>
+    <div className="list">{rows.map(r => {
+      const ex = EXIDX[r.id], [icon, color] = REVIEW_TONE[r.tone] || REVIEW_TONE.hold
+      return <div key={r.id} className="item review" style={{ display: 'block' }}>
+        <div className="row" style={{ gap: 8 }}>
+          <span style={{ color, display: 'inline-flex', fontSize: 17 }}><Icon name={icon} /></span>
+          <span className={'tt ' + exerciseNameClass(ex)} style={{ fontWeight: 600 }}>{ex ? exerciseNameFor(ex) : r.id}</span>
+        </div>
+        {r.notes.map(([k, ...args], i) => <div key={i} className="small" style={{ marginTop: 3, paddingInlineStart: 25 }}>{t(k, ...args.map(fmt))}</div>)}
+      </div>
+    })}</div>
+  </div>
+}
+
 function FinishSummary({ w, prs, e1prs = [], close }) {
   const st = useStore(s => s.S)
   return <div style={{ textAlign: 'center', padding: '8px 0' }}>
@@ -3474,10 +3497,11 @@ function FinishSummary({ w, prs, e1prs = [], close }) {
       {prs.map(id => <div key={id} className="small accent row" style={{ gap: 5 }}><Icon name="trophy" style={{ fontSize: 13 }} />{t('New PR:')} <span className={exerciseNameClass(EXIDX[id])}>{EXIDX[id] ? exerciseNameFor(EXIDX[id]) : id}</span></div>)}
       {e1prs.map(p => <div key={p.id} className="small accent row" style={{ gap: 5 }}><Icon name="chartLine" style={{ fontSize: 13 }} />{t('Best estimated 1RM:')} <span className={exerciseNameClass(EXIDX[p.id])}>{EXIDX[p.id] ? exerciseNameFor(EXIDX[p.id]) : p.id}</span> · {fmtNum(p.est)} {st.unit}</div>)}
     </div>}
+    {PERSONAL && <SessionReview st={st} w={w} />}
     <h4 className="sec" style={{ textAlign: 'start' }}>{t('What you just trained')}</h4>
     <BodyMap load={loadOfWorkouts([w])} body={st.body} />
     <div style={{ height: 14 }} />
-    <LastAndNext st={st} w={w} />
+    {!PERSONAL && <LastAndNext st={st} w={w} />}
     <CardioDone st={st} w={w} />
     {/* The moment for a progress photo or the clip of a set: the workout is already saved, so
         what is added here goes straight onto its record. */}
