@@ -69,7 +69,20 @@ export function reviewRows(rows) {
         notes.push(more ? ['Same weight next time, aim for {0} reps on every set.', more] : ['Same weight next time: more reps before more weight.'])
       }
     }
-    if (!loaded && !n) notes.push(['{0} reps in total.', total])
+    // A past session, read from the history: what the next session actually did, not a plan.
+    const a = row.after
+    if (a) {
+      if (a.w > 0 && loaded) {
+        const d = r1(a.w - top)
+        notes.push(d > 0 ? ['Next session: {0} kg × {1}, {2} kg more.', a.w, a.r, d]
+          : d < 0 ? ['Next session: {0} kg × {1}, {2} kg less.', a.w, a.r, -d]
+            : ['Next session: same {0} kg, {1} reps.', a.w, a.r])
+      } else notes.push(['Next session: {0} reps.', a.r])
+    }
+    if (!loaded && !n && !a) notes.push(['{0} reps in total.', total])
+    // Nothing to compare with and nothing after it (an imported session, a lift not in any
+    // routine): at least the set that mattered.
+    if (!notes.length && loaded) notes.push(['Best set: {0} kg × {1}.', top, Math.max(...sets.filter(x => x.w === top).map(x => x.r))])
     return { id: row.id, tone, notes }
   }).filter(Boolean)
 }
@@ -78,6 +91,23 @@ export function reviewRows(rows) {
 export function reviewSession(st, w) {
   const cmp = finishCompare(st, w)
   const before = (st?.workouts || []).filter(x => x && x !== w && x.id !== w?.id && workoutAt(x) < workoutAt(w))
+  // Opened from the history, a session usually has later ones: for an exercise trained again
+  // since, "next time" is what that next session did, and the plan's forecast (which is about
+  // the session still to come) is left out. The latest session of a lift keeps the forecast.
+  const later = (st?.workouts || []).filter(x => x && x !== w && x.id !== w?.id && workoutAt(x) > workoutAt(w))
+    .sort((a, b) => workoutAt(a) - workoutAt(b))
+  const afterOf = id => {
+    for (const x of later) {
+      let top = -1, reps = 0
+      for (const e of x.entries || []) if (e?.id === id) for (const s of e.sets || []) {
+        if (!s?.done || isWarmupRow(s) || !(Number(s.r) > 0)) continue
+        const kg = Number(s.w) || 0, r = Math.round(Number(s.r))
+        if (kg > top || (kg === top && r > reps)) { top = kg; reps = r }
+      }
+      if (top >= 0) return { w: top, r: reps }
+    }
+    return null
+  }
   return reviewRows(cmp.map(row => {
     const entry = (w.entries || []).find(e => e?.id === row.id) || {}
     const tg = entry.target || {}
@@ -87,8 +117,9 @@ export function reviewSession(st, w) {
       if (e?.id !== row.id) continue
       for (const s of e.sets || []) if (s?.done && !isWarmupRow(s) && Number(s.w) > best) best = Number(s.w)
     }
+    const after = afterOf(row.id)
     return {
-      id: row.id, today: row.today, next: row.next, best, first: !row.last,
+      id: row.id, today: row.today, next: after ? null : row.next, after, best, first: !row.last,
       rir: rated.length ? Math.round(rated.reduce((a, b) => a + b, 0) / rated.length * 10) / 10 : null,
       plan: { w: Number(tg.weight) || 0, reps: Number(tg.reps) || 0, repsMin: Number(tg.repsMin) || 0 },
     }

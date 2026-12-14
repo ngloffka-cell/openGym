@@ -49,4 +49,18 @@ describe('reviewRows', () => {
     const [r] = reviewRows([row({ today: [{ w: 0, r: 7 }, { w: 0, r: 5 }], plan: { w: 0, reps: 10, repsMin: 3 }, best: 0, next: { w: null, r: 8, kind: 'hold' } })])
     expect(r.notes).toEqual([['Next time aim for {0} reps.', 8]])
   })
+
+  it('a past session reads what the next one did instead of the forecast', () => {
+    const [up] = reviewRows([row({ next: null, after: { w: 52.5, r: 9 } })])
+    expect(up.notes).toEqual([['Next session: {0} kg × {1}, {2} kg more.', 52.5, 9, 2.5]])
+    const [same] = reviewRows([row({ next: null, after: { w: 50, r: 10 } })])
+    expect(same.notes).toEqual([['Next session: same {0} kg, {1} reps.', 50, 10]])
+    const [bw] = reviewRows([row({ today: [{ w: 0, r: 6 }], plan: {}, best: 0, next: null, after: { w: 0, r: 8 } })])
+    expect(bw.notes).toEqual([['Next session: {0} reps.', 8]])
+  })
+
+  it('with nothing before or after, it still names the best set', () => {
+    const [r] = reviewRows([row({ today: [{ w: 40, r: 8 }, { w: 45, r: 6 }], best: 45, plan: {}, next: null })])
+    expect(r.notes).toEqual([['Best set: {0} kg × {1}.', 45, 6]])
+  })
 })

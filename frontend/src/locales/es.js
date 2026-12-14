@@ -2384,4 +2384,9 @@ export default {
   'Your recent sessions': 'Según tus últimas sesiones',
   'Estimated': 'Estimado',
   'Your heaviest working set last session, and how it moved.': 'Tu serie de trabajo más pesada en la última sesión, y cómo ha cambiado.',
+  'Next session: {0} kg × {1}, {2} kg more.': 'Sesión siguiente: {0} kg × {1}, {2} kg más.',
+  'Next session: {0} kg × {1}, {2} kg less.': 'Sesión siguiente: {0} kg × {1}, {2} kg menos.',
+  'Next session: same {0} kg, {1} reps.': 'Sesión siguiente: mismos {0} kg, {1} reps.',
+  'Next session: {0} reps.': 'Sesión siguiente: {0} reps.',
+  'Best set: {0} kg × {1}.': 'Mejor serie: {0} kg × {1}.',
 }
