@@ -8,7 +8,9 @@ import { lastEntryFor } from './history.js'
 import { isWarmupRow } from './workout-model.js'
 
 const BENCH = '0025'      // barbell bench press
-const DB_BENCH = '0289'   // dumbbell bench press
+// Another bar press (Smith bench): a swap where the weight means the same thing. Bar ↔ dumbbell
+// drops the weight instead (see the per-bell test below).
+const DB_BENCH = '0748'   // smith bench press
 const PUSH_UP = '0662'    // push-up, body weight
 const PULL_UP = '0652'    // pull-up, body weight
 const BIKE = '2138'       // stationary bike, cardio
@@ -49,6 +51,14 @@ describe('replaceSlotExercise', () => {
     // … and a 50 kg pulldown is not 50 kg taken off a pull-up.
     expect(replaceSlotExercise({ id: PULLDOWN, sets: 3, mode: 'reps', reps: 8, weight: 50 }, ASSISTED_PULL_UP))
       .toEqual({ id: ASSISTED_PULL_UP, sets: 3, mode: 'reps', reps: 8, weight: 0 })
+  })
+
+  it('drops the weight between a dumbbell and a bar, where the same number is a different load', () => {
+    // 25 kg dumbbell shrugs (per hand) are not 25 kg on a Smith bar …
+    expect(replaceSlotExercise({ id: '0406', sets: 1, mode: 'reps', reps: 15, repsMin: 10, weight: 25, prog: 'double' }, '0767'))
+      .toEqual({ id: '0767', sets: 1, mode: 'reps', reps: 15, repsMin: 10, weight: 0, prog: 'double' })
+    // … and 60 kg on a bench bar is not a pair of 60s.
+    expect(replaceSlotExercise({ id: BENCH, sets: 3, mode: 'reps', reps: 8, weight: 60 }, '0289').weight).toBe(0)
   })
 
   it('keeps a timed slot timed', () => {

@@ -13,7 +13,7 @@ import { e1rmSeries } from '../lib/onerm.js'
 import { PERSONAL } from '../lib/demo.js'
 import { musclesOf, MUSCLE_NAME as MUSCLE_KEY_NAME } from '../lib/muscles.js'
 import { loadKindFor, baseWeightFor, inventoryFor, rowLoad as rowLoadOf, sameLoad, plateDelta, dropGrid, bellBuild, stackLabel, bellText } from '../lib/plates.js'
-import { effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, freestyleConfig, defaultConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, stepEffort, capEffort, cascadeWeight, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf } from '../lib/history.js'
+import { workoutAt, effectiveRoutines, effectiveRoutineIds, lastEntryFor, bestWeightFor, bestWeightForEntry, buildSets, freestyleConfig, defaultConfig, setsDoneActive, setUnitsTotal, supersetUnits, unitOf, setLabel, modeOf, isBw, isPerSide, repStep, EFFORT, effortOf, stepEffort, capEffort, cascadeWeight, insertWarmupRow, barFloor, makeWarmupAt, canBeWarmup, makeWorkAt, removeRowAt, removeLastSet, setSpanAt, copyRowAt, copySpanAt, insertRowAt, pairAdjacent, unpairSuperset, cleanupSg, applyIntensifierPlan, pinnedNoteFor, exNoteFor, setsRepsOf } from '../lib/history.js'
 import { fmtNum, fmtPlate, exerciseNameText, fmtDate, fmtDaysAgo, todayISO, exCount, DAYN } from '../lib/format.js'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
 import { clampIncline, hasIncline, inclineFits, inclineFrom, INCLINE_STEP } from '../lib/incline.js'
@@ -2147,7 +2147,7 @@ function ExProgress({ S, exId, unit }) {
       ;(S.workouts || []).forEach(w => {
         let best = 0
         ;(w.entries || []).forEach(e => { if (e.id === exId) (e.sets || []).forEach(x => { if (x.done && !isWarmupRow(x) && x.r > best) best = x.r }) })
-        if (best > 0) reps.push({ t: w.start || new Date(w.d).getTime(), d: w.d, y: best })
+        if (best > 0) reps.push({ t: workoutAt(w), d: w.d, y: best })
       })
       if (reps.length > pts.length) { pts = reps; kind = 'reps' }
     }

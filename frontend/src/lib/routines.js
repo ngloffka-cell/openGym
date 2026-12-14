@@ -1,6 +1,6 @@
 import { uid } from './format.js'
 import { defaultConfig, isBw, modeOf, MAX_PLANNED_WARMUPS, NOTE_MAX } from './history.js'
-import { isAssisted, isBodyweightEq, isCardio } from './exercises.js'
+import { isAssisted, isBodyweightEq, isCardio, exOr } from './exercises.js'
 import { sessionsFor } from './progression.js'
 import { isWarmupRow } from './workout-model.js'
 
@@ -129,6 +129,8 @@ export function restoreRoutine(s, snap) {
  *
  * Picking the exercise that is already in the slot replaces nothing, and changes nothing.
  */
+const perBell = id => ['dumbbell', 'kettlebell'].includes(exOr(id)?.eq)
+
 export function replaceSlotExercise(slot, id, S, rid) {
   const old = slot || {}
   if (old.id === id) return { ...old }
@@ -145,6 +147,11 @@ export function replaceSlotExercise(slot, id, S, rid) {
     delete out.repsMax
   }
   if (isAssisted(old) !== isAssisted(id)) out.weight = 0
+  // A dumbbell weight is read per bell, a bar or machine weight as the whole load: 25 kg dumbbell
+  // shrugs are not 25 kg on a Smith bar, and 60 kg on a bench bar is not a pair of 60s. Across
+  // that line the number means something else, so it is not carried; the history below (or the
+  // user) sets it.
+  if (perBell(old.id) !== perBell(id)) out.weight = 0
   // The session the next prescription will read for this slot (nextPrescription), so the weight
   // put here is the one that session was planned at: the restart rule then sees no edit and
   // holds at what was lifted, or the plan carries on from it. A session saved before plans were
