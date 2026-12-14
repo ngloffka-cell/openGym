@@ -14,6 +14,9 @@ import { isWarmupRow } from '../lib/workout-model.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
 import { sessionMinutes } from '../lib/short-session.js'
 import Icon from './Icon.jsx'
+import { Button } from './ui.jsx'
+import { useUI } from '../store/useUI.js'
+import { useStore } from '../store/useStore.js'
 
 const DAY = 864e5
 const shortName = id => exerciseNameText(exOr(id)).replace(/\s*\(.*\)\s*$/, '')
@@ -63,21 +66,42 @@ export function HeroToday({ S, routineIds, name, state, onStart, onShort, onOthe
   </div>
 }
 
+// The week's target. A rotation of A and B plans two sessions a pass, but three a week (ABA,
+// then BAB) is the plan, so the target is your own number when you set one (S.weeklyGoal),
+// else what the schedule plans.
+function GoalSheet({ close }) {
+  const cur = useStore(s => s.S.weeklyGoal) || 0
+  const set = n => useStore.getState().update(s => { s.weeklyGoal = n || null })
+  return <>
+    <h2 style={{ marginTop: 0 }}>{t('Workouts per week')}</h2>
+    <div className="small dim" style={{ marginBottom: 12 }}>{t('Your weekly target, for the ring on Home. Automatic follows the plan: two with a rotation of A and B.')}</div>
+    <div className="goal-pick">
+      <button className={!cur ? 'on' : ''} onClick={() => set(0)}>{t('Auto')}</button>
+      {[1, 2, 3, 4, 5, 6].map(n => <button key={n} className={cur === n ? 'on' : ''} onClick={() => set(n)}>{n}</button>)}
+    </div>
+    <Button variant="primary" onClick={close}>{t('Done')}</Button>
+  </>
+}
+const openGoal = () => useUI.getState().openSheet(close => <GoalSheet close={close} />)
+
 /** This week against its target, and the streak of weeks. */
-export function WeekCard({ done, planned, streak, children }) {
-  const goal = Math.max(planned || 0, done, 1)
+export function WeekCard({ done, planned, streak, goal: own, children }) {
+  const goal = Math.max(own || planned || 0, 1)
   const pct = Math.min(1, done / goal)
+  const left = Math.max(0, goal - done)
   const R = 26, C = 2 * Math.PI * R
   return <div className="card weekcard">
     <div className="wk-top">
+      <button className="wk-ringbtn" onClick={openGoal} aria-label={t('Workouts per week')}>
       <svg width="68" height="68" viewBox="0 0 68 68" className="wk-ring" aria-hidden="true">
         <circle cx="34" cy="34" r={R} fill="none" stroke="var(--surface-3)" strokeWidth="8" />
         {pct > 0 && <circle cx="34" cy="34" r={R} fill="none" stroke={pct >= 1 ? 'var(--green)' : 'var(--acc)'} strokeWidth="8" strokeLinecap="round"
           strokeDasharray={`${C * pct} ${C}`} transform="rotate(-90 34 34)" />}
         <text x="34" y="35" textAnchor="middle" dominantBaseline="central" fontSize="17" fontWeight="800" fill="var(--label)">{done}/{goal}</text>
       </svg>
+      </button>
       <div className="wk-txt">
-        <div className="wk-big">{pct >= 1 ? t('Week complete') : t('{0} to go this week', goal - done)}</div>
+        <div className="wk-big">{pct >= 1 ? t('Week complete') : t('{0} to go this week', left)}</div>
         <div className="wk-streak"><Icon name="flame" style={{ color: 'var(--orange)' }} />{t('{0} week streak', streak)}</div>
       </div>
     </div>

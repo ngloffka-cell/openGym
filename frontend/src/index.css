@@ -2218,3 +2218,7 @@ body.personal .setrow .chk{width:40px;height:40px;font-size:20px}
 .lib-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface-2,rgba(255,255,255,.06));margin:0 0 12px}
 .lib-seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--label-2,var(--dim));font:inherit;font-weight:600;cursor:pointer}
 .lib-seg button.on{background:var(--surface-3);color:var(--label)}
+.wk-ringbtn{background:none;border:0;padding:0;cursor:pointer;flex:none;border-radius:50%}
+.goal-pick{display:flex;gap:6px;margin-bottom:16px}
+.goal-pick button{flex:1;height:44px;border:0;border-radius:12px;background:var(--surface-2,rgba(255,255,255,.06));color:var(--label);font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.goal-pick button.on{background:var(--acc);color:#fff}

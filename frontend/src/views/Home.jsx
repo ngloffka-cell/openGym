@@ -167,7 +167,7 @@ export default function Home() {
         <div className="muted small" style={{ marginBottom: 12 }}>{t('Set up your weekly routine to get going, or grab a ready-made starter plan.')}</div>
         <Button onClick={() => nav('/plan')}>{t('Build my own plan')}</Button>
       </div>}
-      <WeekCard done={doneThisWeek} planned={plannedPerWeek} streak={streakWeeks(S)}>{weekBody}</WeekCard>
+      <WeekCard done={doneThisWeek} planned={plannedPerWeek} goal={S.weeklyGoal} streak={streakWeeks(S)}>{weekBody}</WeekCard>
       <StrengthCard S={S} />
       <ActivityCard S={S} />
       <PrincipleCard />

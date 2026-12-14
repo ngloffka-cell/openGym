@@ -2365,4 +2365,7 @@ export default {
   'Max discs per side': 'Máx. discos por lado',
   'no limit': 'sin límite',
   'What fits on one side of the handle. 0 = no limit.': 'Los que caben en un lado de la barra de mancuerna. 0 = sin límite.',
+  'Workouts per week': 'Entrenamientos por semana',
+  'Your weekly target, for the ring on Home. Automatic follows the plan: two with a rotation of A and B.': 'Tu meta semanal, para el anillo del Inicio. Automático sigue el plan: dos con una rotación de A y B.',
+  'Auto': 'Auto',
 }
