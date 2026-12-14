@@ -15,7 +15,7 @@ import { fmtPlate } from './format.js'
 import { usesBar, barDefaultFor } from './bar.js'
 import { isBw } from './history.js'
 import { weightIncrement } from './progression.js'
-import { ownedWeightsFor, ownedFloor, loadableDumbbellsOf, fixedDumbbellsOf, dbLoadFor, bellsIn } from './dumbbells.js'
+import { ownedWeightsFor, ownedFloor, loadableDumbbellsOf, loadableWeights, fixedDumbbellsOf, dbLoadFor, bellsIn } from './dumbbells.js'
 
 /** The plate sizes the inventory editor lists, heaviest first, per unit. */
 export const PLATE_SIZES = {
@@ -286,7 +286,14 @@ export function bellBuild(S, cfg, weight, meaning = dbLoadFor(S, cfg)) {
   // Discs for ONE side of one handle: each size is shared by both sides of every handle in use.
   const inUse = Math.min(bells, l.handles)
   const inv = Object.entries(l.plates).map(([w, n]) => ({ w: num(w), n: Math.floor(n / (2 * inUse)) })).filter(p => p.n > 0)
-  const { plates, missing } = plateStack((each - l.handle) / 2, inv)
+  let { plates, missing } = plateStack((each - l.handle) / 2, inv)
+  // A short sleeve: more discs than fit is not a way to build it. Load the heaviest bell that
+  // does fit and say how far short of the asked weight it is.
+  if (l.maxPerSide > 0 && plates.length > l.maxPerSide) {
+    const fit = loadableWeights(l).filter(w => w <= each + 1e-9).pop() ?? l.handle
+    plates = plateStack((fit - l.handle) / 2, inv).plates
+    missing = (each - fit) / 2
+  }
   return { kind: 'bell', each, plates, missing: Math.round(missing * 2 * 1000) / 1000 }
 }
 

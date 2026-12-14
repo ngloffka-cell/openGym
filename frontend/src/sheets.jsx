@@ -974,6 +974,11 @@ function LoadableDumbbells({ st, unit }) {
             onChange={n => set({ plates: { ...l.plates, [w]: n } })} />
         </div>
       ))}
+      <div className="row cfgrow" style={{ margin: '6px 0' }}>
+        <Stepper label={t('Max discs per side')} value={l.maxPerSide || 0} step={1} decimal={false} unit={l.maxPerSide ? t('discs') : t('no limit')}
+          onChange={n => set({ maxPerSide: n > 0 ? n : 0 })} />
+      </div>
+      <div className="small dim" style={{ margin: '0 0 6px' }}>{t('What fits on one side of the handle. 0 = no limit.')}</div>
       <div className="small dim" style={{ margin: '4px 0 14px' }}>
         {built.length ? t('Each bell can be built to: {0} {1}', built.map(fmtPlate).join(' · '), unit) : t('Set the handle weight first.')}
       </div>

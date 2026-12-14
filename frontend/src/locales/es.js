@@ -2362,4 +2362,7 @@ export default {
   'Rate the RIR: it sets next time’s weight.': 'Anota el RIR: con eso se ajusta el peso de la próxima vez.',
   'Sleep and protein: the muscle grows outside the gym.': 'Sueño y proteína: el músculo crece fuera del gimnasio.',
   'My equipment': 'Mi equipo',
+  'Max discs per side': 'Máx. discos por lado',
+  'no limit': 'sin límite',
+  'What fits on one side of the handle. 0 = no limit.': 'Los que caben en un lado de la barra de mancuerna. 0 = sin límite.',
 }

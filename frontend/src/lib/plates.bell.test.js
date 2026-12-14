@@ -92,3 +92,28 @@ describe('stackLabel', () => {
     expect(stackLabel([])).toBe('')
   })
 })
+
+// A short handle: four discs a side fit, whatever else is in the drawer (sixteen 2.5s would
+// otherwise build 21.5 + more on top). The heaviest bell is then 1.5 + 2 × 4 × 2.5 = 21.5.
+describe('loadable dumbbells with a disc limit per side', () => {
+  const capped = () => {
+    const S = home()
+    return { ...S, dumbbells: withLoadable(S, { ...S.dumbbells.kg.loadable, maxPerSide: 4 }, 3) }
+  }
+  it('lists no weight that needs more discs than fit', async () => {
+    const { loadableWeights, loadableDumbbellsOf } = await import('./dumbbells.js')
+    const w = loadableWeights(loadableDumbbellsOf(capped()))
+    expect(Math.max(...w)).toBe(21.5)
+    expect(w).toContain(19)            // 3 × 2.5 + 1.25 a side: four discs
+    expect(w).not.toContain(22.5)
+    expect(Math.max(...loadableWeights(loadableDumbbellsOf(home())))).toBe(28.5)
+  })
+  it('builds a weight beyond the limit as the heaviest that fits, with the rest short', () => {
+    const L = bellBuild(capped(), { id: CURL }, 25)
+    expect(L.plates).toEqual([2.5, 2.5, 2.5, 2.5])
+    expect(L.missing).toBe(3.5)
+  })
+  it('leaves a weight within the limit as it was', () => {
+    expect(bellBuild(capped(), { id: CURL }, 15).plates).toEqual(bellBuild(home(), { id: CURL }, 15).plates)
+  })
+})

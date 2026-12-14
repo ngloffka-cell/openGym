@@ -206,7 +206,10 @@ export function loadableOf(entry) {
     const w = Number(k), n = Math.floor(Number(v))
     if (w > 0 && n > 0) plates[tidy(w)] = n
   }
-  return { handle: handle > 0 ? tidy(handle) : 0, handles: Number(l.handles) === 1 ? 1 : 2, plates }
+  // How many discs fit on one side of the handle (a short sleeve takes four 2.5s, not eight).
+  // Absent or 0: no limit, only the discs you own count.
+  const max = Math.floor(Number(l.maxPerSide))
+  return { handle: handle > 0 ? tidy(handle) : 0, handles: Number(l.handles) === 1 ? 1 : 2, plates, ...(max > 0 ? { maxPerSide: max } : {}) }
 }
 
 /**
@@ -216,15 +219,20 @@ export function loadableOf(entry) {
 export function loadableWeights(l) {
   if (!l || !(l.handle > 0)) return []
   const per = 2 * (l.handles === 1 ? 1 : 2)            // discs of one size one step uses
-  let sums = new Set([0])
+  const cap = l.maxPerSide > 0 ? l.maxPerSide : Infinity
+  // load → fewest discs per side that build it; a load needing more than fit is not buildable
+  let sums = new Map([[0, 0]])
   for (const [k, n] of Object.entries(l.plates || {})) {
     const step = 2 * Number(k), steps = Math.floor(n / per)
     if (!(step > 0) || !steps) continue
-    const next = new Set()
-    for (const s of sums) for (let i = 0; i <= steps; i++) next.add(tidy(s + i * step))
+    const next = new Map()
+    for (const [s, c] of sums) for (let i = 0; i <= steps && c + i <= cap; i++) {
+      const w = tidy(s + i * step), had = next.get(w)
+      if (had == null || c + i < had) next.set(w, c + i)
+    }
     sums = next
   }
-  return cleanWeights([...sums].map(s => l.handle + s))
+  return cleanWeights([...sums.keys()].map(s => l.handle + s))
 }
 
 /** The fixed bells this profile listed for its unit, without anything built from plates. */
