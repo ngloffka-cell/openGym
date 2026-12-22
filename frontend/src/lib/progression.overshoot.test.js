@@ -53,3 +53,20 @@ describe('double progression — a last set far past the range', () => {
     expect(p.autoreg).not.toBe('overshoot')
   })
 })
+
+describe('bodyweight double progression with a range', () => {
+  // Pull-up 0652 at 3-10: two sessions of 5 and 5 used to ask for 10 again, forever.
+  const PULL = { id: '0652', prog: 'double', sets: 2, reps: 10, repsMin: 3, lastToFailure: true }
+  const bw = sets => ({ unit: 'kg', workouts: [{ d: '2026-01-01', entries: [{ id: '0652',
+    target: { sets: 2, reps: 10, repsMin: 3 }, sets: sets.map(r => ({ w: 0, r, done: true, rir: 0 })) }] }] })
+  it('aims one rep past the weakest set', () => {
+    expect(nextPrescription(bw([5, 4]), PULL)).toMatchObject({ weight: 0, reps: 5 })
+    expect(nextPrescription(bw([5, 5]), PULL)).toMatchObject({ weight: 0, reps: 6 })
+  })
+  it('never asks for less than the bottom of the range', () => {
+    expect(nextPrescription(bw([2, 1]), PULL).reps).toBe(3)
+  })
+  it('at the top of the range in every set, asks for load or a harder variation', () => {
+    expect(nextPrescription(bw([10, 10]), PULL)).toMatchObject({ kind: 'hold', reps: 10 })
+  })
+})

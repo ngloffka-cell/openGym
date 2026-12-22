@@ -566,6 +566,19 @@ export function nextPrescription(S, cfg, routine) {
     const planSets = Math.max(1, cfg.sets || 1)
     const reached = last.planned ? Math.max(planSets, (last.target && last.target.sets) || 0) : planSets
     const keep = reached > planSets ? { sets: reached } : {}
+    // Double progression with a range of its own (a pull-up at 3-10): the aim follows what was
+    // done, one rep past the weakest set, as a loaded lift's does. Holding the top of the range
+    // until every set reached it asked for 10 after a session of 5 and 5, forever.
+    if (policy === 'double' && cfg.repsMin > 0 && last.low > 0) {
+      const range = normalizeRepRange(cfg.reps || goal || 10, cfg.repsMin, repStep(cfg))
+      if (last.low >= range.reps) {
+        return { policy, kind: 'hold', weight: 0, reps: range.reps, ...keep,
+          why: ['{0} sets of {1}. Time to add weight or try a harder variation.', reached, range.reps] }
+      }
+      const aim = Math.min(range.reps, Math.max(range.repsMin, last.low + repStep(cfg)))
+      return { policy, kind: aim > last.low ? 'up' : 'hold', weight: 0, reps: aim, ...keep,
+        why: ['Bodyweight: {0} reps in your weakest set last time, so go for {1} this time.', last.low, aim] }
+    }
     if (!last.ok || goal <= 0) return { policy, kind: 'hold', weight: 0, reps: goal || undefined, ...keep, why: ['Bodyweight: same target again until every set is clean.'] }
     // A ceiling turns "+1 rep forever" into a plan (issue #33). Past the top of the range the
     // reps go back to the bottom and a set is added instead, which is how bodyweight work
