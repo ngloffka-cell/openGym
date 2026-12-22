@@ -2270,3 +2270,16 @@ body.personal .setrow .chk{width:40px;height:40px;font-size:20px}
 .celeb-hd span{color:var(--label-2);font-size:13px}
 .celeb-bar{height:6px;border-radius:3px;background:var(--surface-2);margin:6px 0;overflow:hidden}
 .celeb-bar i{display:block;height:100%;background:var(--yellow);border-radius:3px}
+.celeb{flex-direction:column;gap:6px}
+.celeb-l{display:flex;gap:8px;align-items:flex-start}
+.celeb-l svg{color:var(--yellow);flex:none;margin-top:2px}
+.ladder{margin-top:8px;display:flex;flex-direction:column;gap:2px}
+.ladder-r{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center;padding:5px 8px;border-radius:8px;font-size:13px}
+.ladder-r.me{background:color-mix(in srgb, var(--yellow) 18%, var(--surface-2));font-weight:650}
+.ladder-kg{font-variant-numeric:tabular-nums;color:var(--label-2)}
+.ladder-r.me .ladder-kg{color:var(--label)}
+.ladder-n{min-width:0;line-height:1.25}
+.ladder-c{font-size:10px;padding:2px 6px;border-radius:6px;text-transform:uppercase;letter-spacing:.05em;background:var(--surface-2);color:var(--label-2)}
+.ladder-c.record{color:var(--green)}
+.ladder-c.fiction{color:var(--purple, #b48cff)}
+.ladder-c.famous{color:var(--yellow)}

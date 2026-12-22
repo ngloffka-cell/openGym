@@ -710,7 +710,8 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     </div>}
     {entry.note && <div className="exnote">{entry.note}</div>}
     {PERSONAL && <ExProgress S={S} exId={ex.id} unit={S.unit} />}
-    {PERSONAL && <CelebLine S={S} exId={ex.id} />}
+    {PERSONAL && <CelebLine S={S} exId={ex.id} perBell={ex?.eq === 'dumbbell'}
+      kg={mode === 'reps' ? Math.max(0, ...entry.sets.filter(x => !isWarmupRow(x)).map(x => Number(x.w) || 0)) : 0} />}
     {planLine}
     {!PERSONAL && refLine}
     {!PERSONAL && guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}

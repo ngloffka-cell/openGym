@@ -9,7 +9,7 @@ import { exOr } from '../lib/exercises.js'
 import { exerciseNameText, fmtNum, fmtDate, isoOf, startOfWeek, weekStartOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { e1rmSeries } from '../lib/onerm.js'
-import { celebCompare, CELEB_EX } from '../lib/celebs.js'
+import { celebCompare, thingNear, CELEB_EX, THINGS } from '../lib/celebs.js'
 import { musclesOf, MUSCLE_NAME } from '../lib/muscles.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
@@ -211,9 +211,8 @@ export function QuoteLine({ ids }) {
   return <div className="quote"><em>{text}</em>{src && <span className="quote-src">{src}</span>}</div>
 }
 
-// Your best estimated max next to famous people's (lib/celebs.js). The figures are unofficial
-// estimates gathered by fitness sites, and the line says so.
-// The latest estimate, the same number the exercise's curve ends on in the workout.
+// Your lifts next to famous, fictional and record marks, and your working weight next to things
+// of about that weight (lib/celebs.js). The figures are unofficial, and the screen says so.
 const latestOf = (S, id) => { const pts = e1rmSeries(S, id); return pts.length ? pts[pts.length - 1].y : 0 }
 const LIFT_IDS = lift => Object.keys(CELEB_EX).filter(id => CELEB_EX[id].lift === lift)
 // Home: the lift's version in your routines (bench 0025 over the Smith one if that is what you
@@ -227,42 +226,59 @@ function liftIdFor(S, lift) {
   for (const id of ids) { const pts = e1rmSeries(S, id); const p = pts[pts.length - 1]; if (p && p.t > at) { at = p.t; best = id } }
   return best
 }
+const CAT = { famous: 'Famous', fiction: 'Fiction', record: 'Record', thing: 'Object' }
 
 function celebText(c, unit) {
   if (!c) return null
-  if (!c.next) return t('Past every famous lift on the list. Last one: {0} ({1} {2}).', c.passed.name, fmtNum(c.passed.kg), unit)
+  if (!c.next) return t('Past every mark on the list. Last one: {0} ({1} {2}).', c.passed.name, fmtNum(c.passed.kg), unit)
   return t('{0}% of {1} ({2} {3}). {4} {5} to go.', c.next.pct, c.next.name, fmtNum(c.next.kg), unit, fmtNum(c.next.gap), unit)
 }
+const thingText = (th, kg, unit, perBell) => {
+  const lead = perBell ? t('Each dumbbell ({0})', fmtNum(kg) + ' ' + unit) : t('Your working weight ({0})', fmtNum(kg) + ' ' + unit)
+  return th.ratio >= 1.15 ? t('{0} ≈ {1} × {2}', lead, fmtNum(th.ratio), th.name) : t('{0} ≈ {1}', lead, th.name)
+}
 
-/** One line under an exercise in the workout: only for the lifts that have a famous list. */
-export function CelebLine({ S, exId }) {
-  const c = useMemo(() => {
-    const map = CELEB_EX[exId]
-    return map ? celebCompare(exId, latestOf(S, exId)) : null
-  }, [S.workouts, exId])
-  if (!c) return null
+/** Under an exercise in the workout: the famous mark to chase (bench, squat) and what today's
+ *  working weight compares with (any loaded exercise). */
+export function CelebLine({ S, exId, kg, perBell }) {
+  const c = useMemo(() => (CELEB_EX[exId] ? celebCompare(exId, latestOf(S, exId)) : null), [S.workouts, exId])
+  const th = thingNear(kg)
+  if (!c && !th) return null
   return <div className="celeb small">
-    <Icon name="trophy" />
-    <span>{celebText(c, S.unit)}{c.passed && c.next ? ' ' + t('You already pass {0}.', c.passed.name) : ''}
-      <span className="celeb-note"> {t('Unofficial estimate')}{c.smith ? ' · ' + t('Smith vs free weight') : ''}</span></span>
+    {c && <div className="celeb-l"><Icon name="trophy" /><span>{celebText(c, S.unit)}{c.passed && c.next ? ' ' + t('You already pass {0}.', c.passed.name) : ''}
+      <span className="celeb-note"> {t(CAT[c.next?.cat || c.passed?.cat])} · {t('Unofficial estimate')}{c.smith ? ' · ' + t('Smith vs free weight') : ''}</span></span></div>}
+    {th && <div className="celeb-l"><Icon name="dumbbell" /><span>{thingText(th, kg, S.unit, perBell)}{th.src ? <span className="celeb-note"> · {th.src}</span> : <span className="celeb-note"> · {t('approx.')}</span>}</span></div>}
   </div>
 }
 
-/** Home: bench and squat against the famous lists. */
+/** Home: bench and squat on a ladder of famous, fictional and record marks. */
 export function CelebCard({ S }) {
   const rows = useMemo(() => ['bench', 'squat'].map(lift => {
     const id = liftIdFor(S, lift)
     const est = id ? latestOf(S, id) : 0
     return est > 0 ? { lift, id, est, c: celebCompare(id, est) } : null
-  }).filter(Boolean), [S.workouts])
+  }).filter(Boolean), [S.workouts, S.routines])
   if (!rows.length) return null
   return <div className="card celeb-card">
     <div className="row between" style={{ marginBottom: 4 }}><h2 style={{ margin: 0 }}>{t('You vs famous lifts')}</h2></div>
-    {rows.map(({ lift, id, est, c }) => <div key={lift} className="celeb-row">
-      <div className="celeb-hd"><strong>{lift === 'bench' ? t('Bench press') : t('Squat')}{CELEB_EX[id].smith ? ' (Smith)' : ''}</strong><span>{fmtNum(Math.round(est * 10) / 10)} {S.unit} {t('est. 1RM')}</span></div>
-      {c.next && <div className="celeb-bar"><i style={{ width: Math.min(100, c.next.pct) + '%' }} /></div>}
-      <div className="small muted">{celebText(c, S.unit)}</div>
-    </div>)}
-    <div className="celeb-note">{t('Famous figures are unofficial estimates from fitness sites (Turtle Strength, The Barbell, Men’s Health AU, Man of Many). Smith lifts are compared as if free weight.')}</div>
+    {rows.map(({ lift, id, est, c }) => {
+      const me = { name: t('You'), kg: Math.round(est * 10) / 10, me: true }
+      // A thing just under and just over you, so the ladder has a step near where you are.
+      const under = THINGS.filter(x => x.kg <= est).pop()
+      const over = THINGS.find(x => x.kg > est)
+      const things = [under, over].filter(Boolean).filter(x => !c.next || x.kg < c.next.kg).map(x => ({ ...x, cat: 'thing' }))
+      const ladder = [...c.around, ...things, me].sort((a, b) => b.kg - a.kg)
+      return <div key={lift} className="celeb-row">
+        <div className="celeb-hd"><strong>{lift === 'bench' ? t('Bench press') : t('Squat')}{CELEB_EX[id].smith ? ' (Smith)' : ''}</strong><span>{fmtNum(me.kg)} {S.unit} {t('est. 1RM')}</span></div>
+        {c.next && <div className="celeb-bar"><i style={{ width: Math.min(100, c.next.pct) + '%' }} /></div>}
+        <div className="small muted">{celebText(c, S.unit)}</div>
+        <div className="ladder">{ladder.map((m, k) => <div key={k} className={'ladder-r' + (m.me ? ' me' : '')}>
+          <span className="ladder-kg">{fmtNum(m.kg)}{m.hi ? '–' + fmtNum(m.hi) : ''}</span>
+          <span className="ladder-n">{m.name}</span>
+          {!m.me && <span className={'ladder-c ' + m.cat}>{t(CAT[m.cat])}</span>}
+        </div>)}</div>
+      </div>
+    })}
+    <div className="celeb-note">{t('Marks are unofficial: self-reports and estimates from fitness sites (Turtle Strength, The Barbell, Men’s Health AU, Man of Many), fan readings of comics, and competition marks as reported (powerliftingrecords.com, fitnessvolt.com, BarBend, El Tipógrafo). Smith lifts are compared as if free weight.')}</div>
   </div>
 }
