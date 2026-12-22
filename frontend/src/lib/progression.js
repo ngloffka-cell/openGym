@@ -265,8 +265,13 @@ function loadOf(entry, sets) {
 // then nothing downstream changes (see autoregulate).
 function effortRead(sets) {
   const rated = sets.filter(s => s.done).map(rirOf).filter(v => v != null)
-  if (!rated.length) return { rir: null, rated: 0 }
-  return { rir: round1(rated.reduce((a, b) => a + b, 0) / rated.length), rated: rated.length }
+  if (!rated.length) return { rir: null, rated: 0, lastRir: null }
+  // The final set on its own: a last set taken to failure is the session's truest read of how
+  // strong you are, and the average hides it when an earlier set stopped well short (see
+  // OVERSHOOT_REPS in autoregulate).
+  const lastDone = sets.filter(s => s.done).pop()
+  const lastRir = lastDone ? rirOf(lastDone) : null
+  return { rir: round1(rated.reduce((a, b) => a + b, 0) / rated.length), rated: rated.length, lastRir: lastRir ?? null }
 }
 
 export function readSession(entry, fallback) {
@@ -780,6 +785,10 @@ export const AUTOREG_POLICIES = ['linear', 'double']
 // A double jump only when it stays a modest step: two 5 kg plates on a 60 kg squat is +17 %,
 // and a jump that size turns one easy day into a stalled week. Above this the single step stands.
 export const MAX_DOUBLE_JUMP = 0.1
+// A last set taken to failure that runs this many reps past the top of the range says the
+// weight is light, however short the earlier sets were stopped. Double progression would only
+// add reps (it waits for every set to reach the top); this reads the load off that set instead.
+export const OVERSHOOT_REPS = 3
 
 // The effort an exercise is MEANT to be done at. Most work aims at TARGET_RIR; an exercise
 // prescribed to failure ("Last set to failure", cfg.lastToFailure) aims lower — a single set to
@@ -815,6 +824,30 @@ export function autoregulate(p, ctx) {
       }
     }
     return p
+  }
+
+  // hold, double progression: the final set went well past the top of the range. Epley on that
+  // set (reps plus what was left in it) gives the load the top of the range would take to
+  // failure; the weight climbs the grid toward it, never past it and never more than
+  // MAX_DOUBLE_JUMP in one go, and the reps go back to the bottom.
+  if (policy === 'double' && range && last.ok && last.lastRir != null && !topped(w)) {
+    const reps = (last.amrap || 0) + Math.max(0, last.lastRir)
+    if ((last.amrap || 0) >= range.reps + OVERSHOOT_REPS) {
+      const ideal = w * (1 + reps / 30) / (1 + range.reps / 30)
+      const limit = Math.min(ideal, w * (1 + MAX_DOUBLE_JUMP)) + 1e-9
+      let next = w
+      for (let k = 0; k < 20; k++) {
+        const up = harder(next, inc)
+        if (!(up > next) || up > limit) break
+        next = up
+      }
+      // At least one step: the set already showed the weight is light.
+      if (next === w) next = harder(w, inc)
+      if (next > w) {
+        return { ...p, kind: 'up', weight: next, reps: range.repsMin, autoreg: 'overshoot',
+          why: ['Last set: {0} reps at {1} {2}, past the top of the range. {3} {4} more, back to {5} reps.', last.amrap, w, unit, stepTo(next), unit, range.repsMin] }
+      }
+    }
   }
 
   // hold: only double progression's climb through the range, off a session that made its aim.

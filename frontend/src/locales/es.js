@@ -774,6 +774,7 @@ export default {
   'Every rep, but at failure (RIR {0}). Same weight once more to own it.': 'Todas las repeticiones, pero al fallo (RIR {0}). Repite el mismo peso para dominarlo.',
   'Every rep with {0} more in the tank. Double jump: {1} {2} more.': 'Todas las repeticiones y te quedaban {0} más. Salto doble: {1} {2} más.',
   '{0} reps at {1} {2} with {3} left in the tank. Weight goes up early: {4} {5} more, back to {6} reps.': '{0} repeticiones con {1} {2} y te quedaban {3}. El peso sube antes: {4} {5} más, vuelves a {6} repeticiones.',
+  'Last set: {0} reps at {1} {2}, past the top of the range. {3} {4} more, back to {5} reps.': 'Última serie: {0} repeticiones con {1} {2}, por encima del tope del rango. {3} {4} más, vuelves a {5} repeticiones.',
   'Felt easy (RIR {0}). Same weight, aim for {1} reps this time.': 'Te resultó fácil (RIR {0}). Mismo peso, esta vez apunta a {1} repeticiones.',
   'Last set hit {0} reps, twice the target! Take a double jump of {1} {2}.': '¡La última serie llegó a {0} repeticiones, el doble del objetivo! Sube el doble: {1} {2}.',
   'Every rep last time. {0} {1} more.': 'La última vez, todas las repeticiones. {0} {1} más.',

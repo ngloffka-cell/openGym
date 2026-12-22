@@ -77,10 +77,10 @@ describe('a failure set stays a work set', () => {
     const target = { sets: 2, reps: 8, weight: 60 }
     // Same reading of the session; the failure mark only adds what it says about effort (RIR 0),
     // which feeds the RIR autoregulation.
-    const { rated, rir, ...readFailed } = readSession({ id: '0025', target, sets: failed.entries[0].sets }, target)
-    const { rated: _r, rir: _i, ...readPlain } = readSession({ id: '0025', target, sets: plain.entries[0].sets }, target)
+    const { rated, rir, lastRir, ...readFailed } = readSession({ id: '0025', target, sets: failed.entries[0].sets }, target)
+    const { rated: _r, rir: _i, lastRir: _l, ...readPlain } = readSession({ id: '0025', target, sets: plain.entries[0].sets }, target)
     expect(readFailed).toEqual(readPlain)
-    expect({ rated, rir }).toEqual({ rated: 1, rir: 0 })
+    expect({ rated, rir, lastRir }).toEqual({ rated: 1, rir: 0, lastRir: 0 })
   })
 
   it('Greyskull still reads the planned last set as its AMRAP', () => {
