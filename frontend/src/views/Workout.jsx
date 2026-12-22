@@ -8,6 +8,7 @@ import { useUI } from '../store/useUI.js'
 import { exOr, betterWeight } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
 import PlateViz from '../components/PlateViz.jsx'
+import { CelebLine } from '../components/HomePersonal.jsx'
 import LineChart from '../components/LineChart.jsx'
 import { e1rmSeries } from '../lib/onerm.js'
 import { PERSONAL } from '../lib/demo.js'
@@ -709,6 +710,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     </div>}
     {entry.note && <div className="exnote">{entry.note}</div>}
     {PERSONAL && <ExProgress S={S} exId={ex.id} unit={S.unit} />}
+    {PERSONAL && <CelebLine S={S} exId={ex.id} />}
     {planLine}
     {!PERSONAL && refLine}
     {!PERSONAL && guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}

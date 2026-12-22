@@ -15,7 +15,7 @@ import { useConnectionTrouble } from '../components/SyncBanner.jsx'
 import { Button } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { glyphOf } from '../lib/glyphs.js'
-import { HeroToday, WeekCard, StrengthCard, QuoteLine } from '../components/HomePersonal.jsx'
+import { HeroToday, WeekCard, StrengthCard, QuoteLine, CelebCard } from '../components/HomePersonal.jsx'
 import Heatmap from '../components/Heatmap.jsx'
 import { dayNoteOf } from '../lib/day-notes.js'
 
@@ -177,6 +177,7 @@ export default function Home() {
           onDay={iso => calendarSheet(iso)} />
       </div>
       <StrengthCard S={S} />
+      <CelebCard S={S} />
       {bw && bwCard}
     </div>
   }

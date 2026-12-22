@@ -9,6 +9,7 @@ import { exOr } from '../lib/exercises.js'
 import { exerciseNameText, fmtNum, fmtDate, isoOf, startOfWeek, weekStartOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { e1rmSeries } from '../lib/onerm.js'
+import { celebCompare, CELEB_EX } from '../lib/celebs.js'
 import { musclesOf, MUSCLE_NAME } from '../lib/muscles.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
@@ -208,4 +209,60 @@ export function QuoteLine({ ids }) {
   const m = raw.match(/^(.*?)\s*\(([^)]*(?:ep\.|Beardsley)[^)]*)\)\s*$/)
   const text = m ? m[1] : raw, src = m ? m[2] : null
   return <div className="quote"><em>{text}</em>{src && <span className="quote-src">{src}</span>}</div>
+}
+
+// Your best estimated max next to famous people's (lib/celebs.js). The figures are unofficial
+// estimates gathered by fitness sites, and the line says so.
+// The latest estimate, the same number the exercise's curve ends on in the workout.
+const latestOf = (S, id) => { const pts = e1rmSeries(S, id); return pts.length ? pts[pts.length - 1].y : 0 }
+const LIFT_IDS = lift => Object.keys(CELEB_EX).filter(id => CELEB_EX[id].lift === lift)
+// Home: the lift's version in your routines (bench 0025 over the Smith one if that is what you
+// train), else whichever was logged most recently.
+function liftIdFor(S, lift) {
+  const ids = LIFT_IDS(lift)
+  const planned = new Set((S.routines || []).flatMap(r => (r.ex || []).map(e => e.id)))
+  const inPlan = ids.filter(id => planned.has(id) && latestOf(S, id) > 0)
+  if (inPlan.length) return inPlan[0]
+  let best = null, at = -1
+  for (const id of ids) { const pts = e1rmSeries(S, id); const p = pts[pts.length - 1]; if (p && p.t > at) { at = p.t; best = id } }
+  return best
+}
+
+function celebText(c, unit) {
+  if (!c) return null
+  if (!c.next) return t('Past every famous lift on the list. Last one: {0} ({1} {2}).', c.passed.name, fmtNum(c.passed.kg), unit)
+  return t('{0}% of {1} ({2} {3}). {4} {5} to go.', c.next.pct, c.next.name, fmtNum(c.next.kg), unit, fmtNum(c.next.gap), unit)
+}
+
+/** One line under an exercise in the workout: only for the lifts that have a famous list. */
+export function CelebLine({ S, exId }) {
+  const c = useMemo(() => {
+    const map = CELEB_EX[exId]
+    return map ? celebCompare(exId, latestOf(S, exId)) : null
+  }, [S.workouts, exId])
+  if (!c) return null
+  return <div className="celeb small">
+    <Icon name="trophy" />
+    <span>{celebText(c, S.unit)}{c.passed && c.next ? ' ' + t('You already pass {0}.', c.passed.name) : ''}
+      <span className="celeb-note"> {t('Unofficial estimate')}{c.smith ? ' · ' + t('Smith vs free weight') : ''}</span></span>
+  </div>
+}
+
+/** Home: bench and squat against the famous lists. */
+export function CelebCard({ S }) {
+  const rows = useMemo(() => ['bench', 'squat'].map(lift => {
+    const id = liftIdFor(S, lift)
+    const est = id ? latestOf(S, id) : 0
+    return est > 0 ? { lift, id, est, c: celebCompare(id, est) } : null
+  }).filter(Boolean), [S.workouts])
+  if (!rows.length) return null
+  return <div className="card celeb-card">
+    <div className="row between" style={{ marginBottom: 4 }}><h2 style={{ margin: 0 }}>{t('You vs famous lifts')}</h2></div>
+    {rows.map(({ lift, id, est, c }) => <div key={lift} className="celeb-row">
+      <div className="celeb-hd"><strong>{lift === 'bench' ? t('Bench press') : t('Squat')}{CELEB_EX[id].smith ? ' (Smith)' : ''}</strong><span>{fmtNum(Math.round(est * 10) / 10)} {S.unit} {t('est. 1RM')}</span></div>
+      {c.next && <div className="celeb-bar"><i style={{ width: Math.min(100, c.next.pct) + '%' }} /></div>}
+      <div className="small muted">{celebText(c, S.unit)}</div>
+    </div>)}
+    <div className="celeb-note">{t('Famous figures are unofficial estimates from fitness sites (Turtle Strength, The Barbell, Men’s Health AU, Man of Many). Smith lifts are compared as if free weight.')}</div>
+  </div>
 }

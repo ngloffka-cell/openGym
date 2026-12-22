@@ -2262,3 +2262,11 @@ body.personal .setrow .chk{width:40px;height:40px;font-size:20px}
 .pv-head-row{display:flex;align-items:center;gap:8px}
 .pv-head-l{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);width:92px;flex:none}
 .pv-head-row .plateline{margin:0;flex:1;min-width:0}
+.celeb{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb, var(--yellow) 12%, var(--surface-1));color:var(--label)}
+.celeb svg{color:var(--yellow);flex:none;margin-top:2px}
+.celeb-note{color:var(--dim);font-size:11px}
+.celeb-card .celeb-row{margin:10px 0}
+.celeb-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.celeb-hd span{color:var(--label-2);font-size:13px}
+.celeb-bar{height:6px;border-radius:3px;background:var(--surface-2);margin:6px 0;overflow:hidden}
+.celeb-bar i{display:block;height:100%;background:var(--yellow);border-radius:3px}
