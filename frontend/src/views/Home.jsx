@@ -15,7 +15,7 @@ import { useConnectionTrouble } from '../components/SyncBanner.jsx'
 import { Button } from '../components/ui.jsx'
 import { tappable } from '../lib/use-sheet-keyboard.js'
 import { glyphOf } from '../lib/glyphs.js'
-import { HeroToday, WeekCard, StrengthCard, QuoteLine, greeting } from '../components/HomePersonal.jsx'
+import { HeroToday, WeekCard, StrengthCard, QuoteLine } from '../components/HomePersonal.jsx'
 import Heatmap from '../components/Heatmap.jsx'
 import { dayNoteOf } from '../lib/day-notes.js'
 
@@ -156,7 +156,7 @@ export default function Home() {
     const heroState = S.active ? 'active' : doneToday ? 'done' : routine ? 'ready' : 'rest'
     return <div className="narrow home-p">
       <div className="hdr">
-        <div><h1>{greeting()}</h1><div className="sub">{today.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
+        <div><div className="sub">{today.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
         <button className="iconbtn" onClick={() => nav('/settings')} aria-label={t('Settings')}><Icon name="gear" />{trouble && <span className="tab-dot" aria-hidden="true" />}</button>
       </div>
       <QuoteLine ids={routine ? todayRoutines.flatMap(r => r.ex.map(e => e.id)) : []} />

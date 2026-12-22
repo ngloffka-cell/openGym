@@ -2228,3 +2228,37 @@ body.personal .setrow .chk{width:40px;height:40px;font-size:20px}
 .quote{margin:-2px 4px 14px;font-size:17px;line-height:1.4;color:var(--label)}
 .quote em{font-style:italic;font-weight:500}
 .quote-src{display:block;margin-top:4px;font-size:12px;color:var(--dim);font-style:normal}
+
+/* Personal build: big set numbers across the whole card width. Row 1 holds weight and reps,
+   row 2 the set number, the effort and the tick. The column labels move into the fields. */
+.bigsets .sethead{display:none}
+.bigsets .setrow:not(.side){
+  display:grid;grid-template-columns:auto 1.3fr .9fr auto;column-gap:8px;row-gap:6px;
+  grid-template-areas:"w w r r" "n e e c";padding:10px 0;align-items:center;
+}
+.bigsets .setrow:not(.side)>.n{grid-area:n}
+.bigsets .setrow:not(.side)>.stp.w{grid-area:w}
+.bigsets .setrow:not(.side)>.stp.r:not(.inc){grid-area:r}
+.bigsets .setrow:not(.side)>.effcell,.bigsets .setrow:not(.side)>.effcell-stp,.bigsets .setrow:not(.side)>.stp.inc{grid-area:e;justify-self:stretch;width:auto;height:40px}
+.bigsets .setrow:not(.side)>.chk{grid-area:c;justify-self:end}
+.bigsets .setrow:not(.side)>.sidepill,.bigsets .setrow:not(.side)>.setgo{grid-area:n}
+.bigsets .setrow:not(.side) .stp.w,.bigsets .setrow:not(.side) .stp.r{--num:72px;min-width:0}
+.bigsets .setrow .stp.w button,.bigsets .setrow .stp.r button{height:60px;width:34px;min-width:30px;flex:none}
+.bigsets .setrow .stp.w .num,.bigsets .setrow .stp.r .num{font-size:30px;font-weight:650;letter-spacing:-.02em;min-height:60px}
+.bigsets .setrow .stp.w .val i,.bigsets .setrow .stp.r .val i{font-size:10px;position:absolute;bottom:3px;left:50%;transform:translateX(-50%);line-height:1}
+.bigsets .setrow .stp.w .val,.bigsets .setrow .stp.r .val{align-items:center;position:relative;padding:0}
+.bigsets .setrow+.setrow::before{inset-inline-start:0}
+.bigsets .setrow.side{
+  display:grid;grid-template-columns:auto 1.3fr .9fr auto;column-gap:8px;row-gap:6px;
+  grid-template-areas:"w w r r" "n e e c";padding:6px 0;align-items:center;
+}
+.bigsets .setrow.side>.sidetag{grid-area:n}
+.bigsets .setrow.side>.stp.w{grid-area:w}
+.bigsets .setrow.side>.stp.r:not(.inc){grid-area:r}
+.bigsets .setrow.side>.effcell,.bigsets .setrow.side>.effcell-stp,.bigsets .setrow.side>.stp.inc{grid-area:e;justify-self:stretch;width:auto;height:40px}
+.bigsets .setrow.side>.chk{grid-area:c;justify-self:end}
+.bigsets .setrow.side .stp.w,.bigsets .setrow.side .stp.r{--num:72px;min-width:0}
+.pv-head{display:flex;flex-direction:column;gap:4px;margin:0 0 6px;padding-bottom:8px;border-bottom:1px solid var(--sep)}
+.pv-head-row{display:flex;align-items:center;gap:8px}
+.pv-head-l{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);width:92px;flex:none}
+.pv-head-row .plateline{margin:0;flex:1;min-width:0}

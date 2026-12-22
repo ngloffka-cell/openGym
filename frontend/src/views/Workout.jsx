@@ -7,7 +7,7 @@ import { workoutControls } from '../lib/workout-controls.js'
 import { useUI } from '../store/useUI.js'
 import { exOr, betterWeight } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
-import PlateViz, { PlateMoves } from '../components/PlateViz.jsx'
+import PlateViz from '../components/PlateViz.jsx'
 import LineChart from '../components/LineChart.jsx'
 import { e1rmSeries } from '../lib/onerm.js'
 import { PERSONAL } from '../lib/demo.js'
@@ -334,7 +334,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     <div className={'stp ' + cls + (wc.steppers ? '' : ' plain')}>
       {wc.steppers && <button aria-label={t('Decrease')} onClick={() => bump(s, i, col, -1)}><Icon name="minus" /></button>}
       <span className="val"><NumberField decimal={col.dec} nullable={col.opt} value={viewOf(col, s[col.f]) ?? ''}
-        onChange={v => onField(i, col.f, col.store ? col.store(v) : v)} /></span>
+        onChange={v => onField(i, col.f, col.store ? col.store(v) : v)} />{PERSONAL && mode === 'reps' && <i>{col.f === 'w' ? S.unit : col.f === 'r' ? t('reps') : ''}</i>}</span>
       {wc.steppers && <button aria-label={t('Increase')} onClick={() => bump(s, i, col, 1)}><Icon name="plus" /></button>}
     </div>
   )
@@ -378,10 +378,16 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   // The line under a set row (or a drop sub-row): shown on the first loaded row and whenever the
   // stack changes from the loaded row before it, so a run of equal weights shows its plates once.
   // What to strip and what to add rides along, except in the compact view.
-  const loadLine = key => {
+  // Personal build: the loads up to the first work set (the warm-ups' and the work weight) are
+  // drawn once at the top of the card, not between the rows; a diagram between rows only comes
+  // when the weight changes after the first work set.
+  const firstWork = entry.sets.findIndex(x => !isWarmupRow(x))
+  const headCut = PERSONAL && firstWork >= 0 ? loadSeq.findIndex(x => x.key === String(firstWork)) : -1
+  const loadLine = (key, head = false) => {
     const at = loadSeq.findIndex(x => x.key === key)
     const L = at >= 0 ? loadSeq[at].load : null
     if (!L) return null
+    if (!head && headCut >= 0 && at <= headCut) return null
     let p = at - 1
     while (p >= 0 && !loadSeq[p].load) p--
     const prev = p >= 0 ? loadSeq[p].load : null
@@ -400,7 +406,6 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
         {L.barOnly || L.handleOnly ? <span className="pv-lead">{lead}</span>
           : <PlateViz plates={L.plates} unit={S.unit} lead={lead} tail={L.kind === 'single' ? null : t('per side')} />}
         {L.missing > 0 && <span className="short">{t('{0} short', fmtPlate(L.missing) + ' ' + S.unit)}</span>}
-        {d && moves.length > 0 && <PlateMoves strip={d.strip} add={d.add} unit={S.unit} />}
       </div>
     }
     return <div className="plateline">
@@ -535,7 +540,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     <div className={'stp ' + cls + (wc.steppers ? '' : ' plain')}>
       {wc.steppers && <button aria-label={t('Decrease')} onClick={() => sideBump(i, side, col, -1)}><Icon name="minus" /></button>}
       <span className="val"><NumberField decimal={col.dec} value={sd[col.f] ?? ''}
-        onChange={v => setSide(i, side, col.f, v)} /></span>
+        onChange={v => setSide(i, side, col.f, v)} />{PERSONAL && mode === 'reps' && <i>{col.f === 'w' ? S.unit : col.f === 'r' ? t('reps') : ''}</i>}</span>
       {wc.steppers && <button aria-label={t('Increase')} onClick={() => sideBump(i, side, col, 1)}><Icon name="plus" /></button>}
     </div>
   )
@@ -712,7 +717,16 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
       <span><strong>{t(guidance.policyLabel)}</strong> · {t(...guidance.why)}</span>
     </button>}
     </>}
-    <div className="card" style={{ marginTop: 10, marginBottom: 0 }}>
+    <div className={'card' + (PERSONAL ? ' bigsets' : '')} style={{ marginTop: 10, marginBottom: 0 }}>
+      {headCut >= 0 && (() => {
+        const lines = loadSeq.slice(0, headCut + 1).map(x => {
+          const el = loadLine(x.key, true)
+          if (!el) return null
+          const row = entry.sets[Number(x.key.split(':')[0])]
+          return <div key={x.key} className="pv-head-row"><span className="pv-head-l">{isWarmupRow(row) ? t('Warm-up') : t('Sets')}</span>{el}</div>
+        }).filter(Boolean)
+        return lines.length ? <div className="pv-head">{lines}</div> : null
+      })()}
       {/* the header carries the same eff3/timed sizing as the rows, or the labels drift off their
           columns; over L/R rows it also has to skip the side badge that sits in front of the weight cell */}
       <div className={'sethead' + (col3 ? ' eff3' : '') + (timed ? ' timed' : '') + (perSide ? ' per-side' : '') + (wc.steppers ? '' : ' plain')}><span className="n-sp" /><span className="w-sp">{col1.hd}</span>{col2 && <span className="r-sp">{col2.hd}</span>}{col3 && <span className={col3.eff ? 'eff-sp' : 'r-sp'}>{col3.hd}</span>}{timed && <span className="ck-sp" />}<span className="ck-sp" /></div>
@@ -738,6 +752,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
             if (!rec) return null
             return ' · ' + (rec.w > 0 ? tn('Record: {0} rep at {1}', 'Record: {0} reps at {1}', rec.r, fmtNum(rec.w) + ' ' + S.unit) : tn('Record: {0} rep', 'Record: {0} reps', rec.r))
           })()}</div>}
+          {PERSONAL && loadLine(String(i))}
           {!pairTail && swipeRow(s, i, perSide && isSideSet(s) ? (
             // Unilateral set: the number sits beside a two-row L/R stack, each side logged and
             // ticked on its own (issue #60). Warm-ups split the same way as the work sets they
@@ -757,7 +772,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
               <Icon name="swap" /><span>{t('Psst: swipe a set. Left deletes, right copies.')}</span><Icon name="xmark" />
             </button>
           </div>}
-          {loadLine(String(i))}
+          {!PERSONAL && loadLine(String(i))}
           {/* Drop-sets and rest-pause bursts extend this same row — no long rest, no new set.
               A planned exercise arrives with these already filled in (applyIntensifierPlan);
               every value here is just as editable as the main row's own weight/reps. */}
