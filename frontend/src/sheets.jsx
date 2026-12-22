@@ -1802,7 +1802,10 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     // inheriting the global rest timer and a config that never touched it stays the shape it
     // was. Mode-independent — a heavy triple, a plank and a cardio interval all rest.
     const restSec = Math.max(0, Math.round(c.restSec) || 0)
-    const withRest = restSec ? { restSec } : {}
+    // The warm-ups' own rest (warmupRestSec) has no field here: it is kept as it was, or saving
+    // any other change dropped it and the ramp fell back to the work rest.
+    const warmRest = warmupSets && Number(seed.warmupRestSec) > 0 ? { warmupRestSec: Number(seed.warmupRestSec) } : {}
+    const withRest = { ...(restSec ? { restSec } : {}), ...warmRest }
     // What a dumbbell weight means in this slot (lib/dumbbells.js): written only when the slot
     // picked its own, so every other config stays the shape it was.
     const dbLoad = isBellEx(ex) && !bw ? dbLoadOf(c.dbLoad) : null

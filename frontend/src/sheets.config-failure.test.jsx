@@ -75,3 +75,27 @@ describe('exercise settings: last set to failure', () => {
     expect(setsLine([{ w: 60, r: 5 }, { w: 65, r: 4, f: true }], 'kg')).toBe('60×5 · 65×4 F')
   })
 })
+
+describe('exercise settings keep the warm-ups own rest', () => {
+  beforeEach(() => {
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true
+    bindUI(useUI)
+    useUI.setState({ sheets: [] })
+    document.body.innerHTML = ''
+  })
+  afterEach(() => { act(() => { mounted.splice(0).forEach(([root, host]) => { root.unmount(); host.remove() }) }) })
+  it('saving another change does not drop warmupRestSec', () => {
+    const onSave = vi.fn()
+    const host = open({ warmupSets: 1, warmupRestSec: 60, restSec: 120, lastToFailure: true }, onSave)
+    act(() => rowNamed(host, 'Last set to failure').querySelector('[role="switch"]').click())
+    save(host)
+    expect(onSave.mock.calls[0][0]).toMatchObject({ warmupSets: 1, warmupRestSec: 60, restSec: 120 })
+    expect('lastToFailure' in onSave.mock.calls[0][0]).toBe(false)
+  })
+  it('keeps the flag when it is not touched', () => {
+    const onSave = vi.fn()
+    const host = open({ lastToFailure: true }, onSave)
+    save(host)
+    expect(onSave.mock.calls[0][0].lastToFailure).toBe(true)
+  })
+})
