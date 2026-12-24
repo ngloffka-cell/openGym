@@ -214,6 +214,15 @@ export function QuoteLine({ ids }) {
 // Your lifts next to famous, fictional and record marks, and your working weight next to things
 // of about that weight (lib/celebs.js). The figures are unofficial, and the screen says so.
 const latestOf = (S, id) => { const pts = e1rmSeries(S, id); return pts.length ? pts[pts.length - 1].y : 0 }
+// Pull-ups: the best set of the last session that had any, in reps.
+const latestRepsOf = (S, id) => {
+  for (const w of [...(S.workouts || [])].reverse()) {
+    let best = 0
+    for (const e of w.entries || []) if (e.id === id) for (const x of e.sets || []) if (x.done && !isWarmupRow(x) && x.r > best) best = x.r
+    if (best > 0) return best
+  }
+  return 0
+}
 const LIFT_IDS = lift => Object.keys(CELEB_EX).filter(id => CELEB_EX[id].lift === lift)
 // Home: the lift's version in your routines (bench 0025 over the Smith one if that is what you
 // train), else whichever was logged most recently.
@@ -235,7 +244,11 @@ function celebText(c, unit) {
 }
 /** Home: bench and squat on a ladder of famous, fictional and record marks. */
 export function CelebCard({ S }) {
-  const rows = useMemo(() => ['bench', 'squat'].map(lift => {
+  const rows = useMemo(() => ['bench', 'squat', 'pullup'].map(lift => {
+    if (lift === 'pullup') {
+      const reps = latestRepsOf(S, '0652')
+      return reps > 0 ? { lift, id: '0652', est: reps, c: celebCompare('0652', reps) } : null
+    }
     const id = liftIdFor(S, lift)
     const est = id ? latestOf(S, id) : 0
     return est > 0 ? { lift, id, est, c: celebCompare(id, est) } : null
@@ -246,14 +259,14 @@ export function CelebCard({ S }) {
     {rows.map(({ lift, id, est, c }) => {
       const me = { name: t('You'), kg: Math.round(est * 10) / 10, me: true }
       // A thing just under and just over you, so the ladder has a step near where you are.
-      const under = THINGS.filter(x => x.kg <= est).pop()
-      const over = THINGS.find(x => x.kg > est)
+      const under = c.reps ? null : THINGS.filter(x => x.kg <= est).pop()
+      const over = c.reps ? null : THINGS.find(x => x.kg > est)
       const things = [under, over].filter(Boolean).filter(x => !c.next || x.kg < c.next.kg).map(x => ({ ...x, cat: 'thing' }))
       const ladder = [...c.around, ...things, me].sort((a, b) => b.kg - a.kg)
       return <div key={lift} className="celeb-row">
-        <div className="celeb-hd"><strong>{lift === 'bench' ? t('Bench press') : t('Squat')}{CELEB_EX[id].smith ? ' (Smith)' : ''}</strong><span>{fmtNum(me.kg)} {S.unit} {t('est. 1RM')}</span></div>
+        <div className="celeb-hd"><strong>{lift === 'bench' ? t('Bench press') : lift === 'squat' ? t('Squat') : t('Pull-ups')}{CELEB_EX[id].smith ? ' (Smith)' : ''}</strong><span>{c.reps ? t('{0} reps, best set', fmtNum(me.kg)) : fmtNum(me.kg) + ' ' + S.unit + ' ' + t('est. 1RM')}</span></div>
         {c.next && <div className="celeb-bar"><i style={{ width: Math.min(100, c.next.pct) + '%' }} /></div>}
-        <div className="small muted">{celebText(c, S.unit)}</div>
+        <div className="small muted">{celebText(c, c.reps ? t('reps') : S.unit)}</div>
         <div className="ladder">{ladder.map((m, k) => <div key={k} className={'ladder-r' + (m.me ? ' me' : '')}>
           <span className="ladder-kg">{fmtNum(m.kg)}{m.hi ? '–' + fmtNum(m.hi) : ''}</span>
           <span className="ladder-n">{m.name}</span>

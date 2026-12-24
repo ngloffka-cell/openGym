@@ -4,19 +4,26 @@ import { celebCompare, thingNear, CELEB_LIFTS, THINGS } from './celebs.js'
 describe('celebCompare', () => {
   it('names the next mark up, the kilos to go and the share already lifted', () => {
     const c = celebCompare('0025', 53.5)
-    expect(c.next).toMatchObject({ name: 'Hugh Jackman', kg: 107, gap: 53.5, pct: 50 })
-    expect(c.passed).toBeNull()
+    expect(c.next).toMatchObject({ kg: 80, gap: 26.5, pct: 67 })
+    expect(c.passed.kg).toBe(26)
     expect(c.smith).toBe(false)
   })
   it('reports the last one passed and a ladder around you', () => {
     const c = celebCompare('0770', 130)
-    expect(c.passed.name).toBe('Kevin Hart')
-    expect(c.next.name).toBe('Hugh Jackman')
-    expect(c.around.map(x => x.kg)).toEqual([125, 161, 165, 277])
+    expect(c.passed.kg).toBe(125)
+    expect(c.next.kg).toBe(138.5)
+    expect(c.around.map(x => x.kg)).toEqual([125, 125, 138.5, 140, 161])
     expect(c.smith).toBe(true)
+  })
+  it('pull-ups compare reps in a set', () => {
+    const c = celebCompare('0652', 5)
+    expect(c.reps).toBe(true)
+    expect(c.passed.kg).toBe(5)
+    expect(c.next).toMatchObject({ kg: 8, gap: 3 })
   })
   it('past the whole list, nothing next', () => {
     expect(celebCompare('0043', 600).next).toBeNull()
+    expect(celebCompare('0652', 2000).next).toBeNull()
   })
   it('nothing for an exercise without a list, or without a max', () => {
     expect(celebCompare('0599', 80)).toBeNull()
