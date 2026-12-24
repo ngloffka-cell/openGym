@@ -9,7 +9,7 @@ import { exOr } from '../lib/exercises.js'
 import { exerciseNameText, fmtNum, fmtDate, isoOf, startOfWeek, weekStartOf } from '../lib/format.js'
 import { t } from '../lib/i18n.js'
 import { e1rmSeries } from '../lib/onerm.js'
-import { celebCompare, thingNear, CELEB_EX, THINGS } from '../lib/celebs.js'
+import { celebCompare, CELEB_EX, THINGS } from '../lib/celebs.js'
 import { musclesOf, MUSCLE_NAME } from '../lib/muscles.js'
 import { isWarmupRow } from '../lib/workout-model.js'
 import { buildCombinedEntries } from '../lib/session-merge.js'
@@ -233,24 +233,6 @@ function celebText(c, unit) {
   if (!c.next) return t('Past every mark on the list. Last one: {0} ({1} {2}).', c.passed.name, fmtNum(c.passed.kg), unit)
   return t('{0}% of {1} ({2} {3}). {4} {5} to go.', c.next.pct, c.next.name, fmtNum(c.next.kg), unit, fmtNum(c.next.gap), unit)
 }
-const thingText = (th, kg, unit, perBell) => {
-  const lead = perBell ? t('Each dumbbell ({0})', fmtNum(kg) + ' ' + unit) : t('Your working weight ({0})', fmtNum(kg) + ' ' + unit)
-  return th.ratio >= 1.15 ? t('{0} ≈ {1} × {2}', lead, fmtNum(th.ratio), th.name) : t('{0} ≈ {1}', lead, th.name)
-}
-
-/** Under an exercise in the workout: the famous mark to chase (bench, squat) and what today's
- *  working weight compares with (any loaded exercise). */
-export function CelebLine({ S, exId, kg, perBell }) {
-  const c = useMemo(() => (CELEB_EX[exId] ? celebCompare(exId, latestOf(S, exId)) : null), [S.workouts, exId])
-  const th = thingNear(kg)
-  if (!c && !th) return null
-  return <div className="celeb small">
-    {c && <div className="celeb-l"><Icon name="trophy" /><span>{celebText(c, S.unit)}{c.passed && c.next ? ' ' + t('You already pass {0}.', c.passed.name) : ''}
-      <span className="celeb-note"> {t(CAT[c.next?.cat || c.passed?.cat])} · {t('Unofficial estimate')}{c.smith ? ' · ' + t('Smith vs free weight') : ''}</span></span></div>}
-    {th && <div className="celeb-l"><Icon name="dumbbell" /><span>{thingText(th, kg, S.unit, perBell)}{th.src ? <span className="celeb-note"> · {th.src}</span> : <span className="celeb-note"> · {t('approx.')}</span>}</span></div>}
-  </div>
-}
-
 /** Home: bench and squat on a ladder of famous, fictional and record marks. */
 export function CelebCard({ S }) {
   const rows = useMemo(() => ['bench', 'squat'].map(lift => {

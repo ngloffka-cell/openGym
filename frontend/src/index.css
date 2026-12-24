@@ -2229,35 +2229,6 @@ body.personal .setrow .chk{width:40px;height:40px;font-size:20px}
 .quote em{font-style:italic;font-weight:500}
 .quote-src{display:block;margin-top:4px;font-size:12px;color:var(--dim);font-style:normal}
 
-/* Personal build: big set numbers across the whole card width. Row 1 holds weight and reps,
-   row 2 the set number, the effort and the tick. The column labels move into the fields. */
-.bigsets .sethead{display:none}
-.bigsets .setrow:not(.side){
-  display:grid;grid-template-columns:auto 1.3fr .9fr auto;column-gap:8px;row-gap:6px;
-  grid-template-areas:"w w r r" "n e e c";padding:10px 0;align-items:center;
-}
-.bigsets .setrow:not(.side)>.n{grid-area:n}
-.bigsets .setrow:not(.side)>.stp.w{grid-area:w}
-.bigsets .setrow:not(.side)>.stp.r:not(.inc){grid-area:r}
-.bigsets .setrow:not(.side)>.effcell,.bigsets .setrow:not(.side)>.effcell-stp,.bigsets .setrow:not(.side)>.stp.inc{grid-area:e;justify-self:stretch;width:auto;height:40px}
-.bigsets .setrow:not(.side)>.chk{grid-area:c;justify-self:end}
-.bigsets .setrow:not(.side)>.sidepill,.bigsets .setrow:not(.side)>.setgo{grid-area:n}
-.bigsets .setrow:not(.side) .stp.w,.bigsets .setrow:not(.side) .stp.r{--num:72px;min-width:0}
-.bigsets .setrow .stp.w button,.bigsets .setrow .stp.r button{height:60px;width:34px;min-width:30px;flex:none}
-.bigsets .setrow .stp.w .num,.bigsets .setrow .stp.r .num{font-size:30px;font-weight:650;letter-spacing:-.02em;min-height:60px}
-.bigsets .setrow .stp.w .val i,.bigsets .setrow .stp.r .val i{font-size:10px;position:absolute;bottom:3px;left:50%;transform:translateX(-50%);line-height:1}
-.bigsets .setrow .stp.w .val,.bigsets .setrow .stp.r .val{align-items:center;position:relative;padding:0}
-.bigsets .setrow+.setrow::before{inset-inline-start:0}
-.bigsets .setrow.side{
-  display:grid;grid-template-columns:auto 1.3fr .9fr auto;column-gap:8px;row-gap:6px;
-  grid-template-areas:"w w r r" "n e e c";padding:6px 0;align-items:center;
-}
-.bigsets .setrow.side>.sidetag{grid-area:n}
-.bigsets .setrow.side>.stp.w{grid-area:w}
-.bigsets .setrow.side>.stp.r:not(.inc){grid-area:r}
-.bigsets .setrow.side>.effcell,.bigsets .setrow.side>.effcell-stp,.bigsets .setrow.side>.stp.inc{grid-area:e;justify-self:stretch;width:auto;height:40px}
-.bigsets .setrow.side>.chk{grid-area:c;justify-self:end}
-.bigsets .setrow.side .stp.w,.bigsets .setrow.side .stp.r{--num:72px;min-width:0}
 .pv-head{display:flex;flex-direction:column;gap:4px;margin:0 0 6px;padding-bottom:8px;border-bottom:1px solid var(--sep)}
 .pv-head-row{display:flex;align-items:center;gap:8px}
 .pv-head-l{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);width:92px;flex:none}
@@ -2283,3 +2254,41 @@ body.personal .setrow .chk{width:40px;height:40px;font-size:20px}
 .ladder-c.record{color:var(--green)}
 .ladder-c.fiction{color:var(--purple, #b48cff)}
 .ladder-c.famous{color:var(--yellow)}
+/* Personal build: the exercise picker at the top of a workout, big and centred. */
+body.personal .chips.wchips{justify-content:safe center;gap:10px;padding:6px 6px 8px}
+body.personal .wchip{min-width:44px;height:44px;font-size:19px;font-weight:650;padding:0 12px}
+body.personal .wchip .icn{width:16px;height:16px}
+.exprog.live-rec{box-shadow:inset 0 0 0 1.5px var(--yellow)}
+
+/* ---- Personal Home, flat (2026-12-24): no tinted cards, glows or gradients. Sections are
+   full-width bands divided by a hairline; type carries the hierarchy; the accent is kept for
+   the one action and for "you" on the ladder. ---- */
+.home-p .card{background:none;border:0;border-radius:0;box-shadow:none;margin:0;padding:22px 0;border-top:1px solid var(--sep)}
+.home-p .card h2,.home-p .strength h2,.home-p .celeb-card h2{font-size:22px;font-weight:750;letter-spacing:-.02em;color:var(--label);margin:0 0 12px}
+.home-p .hdr{margin-bottom:6px}
+.home-p .hdr .sub{font-size:15px;color:var(--label-2,var(--dim));text-transform:none}
+.home-p .quote{margin:4px 0 22px;font-size:20px;line-height:1.3;font-weight:500}
+.home-p .quote em{font-style:normal}
+.home-p .quote-src{font-size:13px;margin-top:6px}
+.home-p .hero,.home-p .hero.done,.home-p .hero.rest{background:none;border:0;border-top:1px solid var(--sep);border-radius:0;padding:22px 0 24px;overflow:visible}
+.home-p .hero-lbl{font-size:15px;font-weight:600;letter-spacing:0;text-transform:none}
+.home-p .hero-ttl{font-size:38px;line-height:1.05;letter-spacing:-.03em;margin:6px 0 14px}
+.home-p .hero-meta{font-weight:500;color:var(--label-2,var(--dim))}
+.home-p .hero-thumbs{gap:4px;margin:4px 0 12px}
+.home-p .hero-th{border-radius:4px}
+.home-p .hero-mus .tag{background:none;padding:0;color:var(--label-2,var(--dim));font-size:13px}
+.home-p .hero-mus .tag:not(:last-child)::after{content:' ·';margin-inline-start:2px}
+.home-p .hero-go{height:56px;border-radius:12px;font-size:18px;font-weight:700;box-shadow:none}
+.home-p .hero-alt{justify-content:flex-start;gap:4px 18px}
+.home-p .weekcard .wk-top{margin-bottom:14px}
+.home-p .wk-big{font-size:22px;font-weight:750}
+.home-p .exprog-rec{background:none;padding:0}
+.home-p .strength .lift{border-top-color:var(--sep);padding:12px 0}
+.home-p .celeb-bar{height:4px;border-radius:0}
+.home-p .celeb-bar i{border-radius:0}
+.home-p .ladder-r{border-radius:0;padding:7px 0;border-top:1px solid var(--sep)}
+.home-p .ladder-r.me{background:none;color:var(--acc);border-top-color:var(--acc)}
+.home-p .ladder-r.me .ladder-kg{color:var(--acc)}
+.home-p .ladder-c{background:none;padding:0;text-transform:none;letter-spacing:0;font-size:12px}
+.home-p .celeb-note{display:block;margin-top:12px;line-height:1.4}
+.home-p .celeb-bar i{background:var(--acc)}

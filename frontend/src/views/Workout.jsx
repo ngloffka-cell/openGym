@@ -8,9 +8,8 @@ import { useUI } from '../store/useUI.js'
 import { exOr, betterWeight } from '../lib/exercises.js'
 import { usesBar } from '../lib/bar.js'
 import PlateViz from '../components/PlateViz.jsx'
-import { CelebLine } from '../components/HomePersonal.jsx'
+import { topSetSeries } from '../lib/top-set.js'
 import LineChart from '../components/LineChart.jsx'
-import { e1rmSeries } from '../lib/onerm.js'
 import { PERSONAL } from '../lib/demo.js'
 import { musclesOf, MUSCLE_NAME as MUSCLE_KEY_NAME } from '../lib/muscles.js'
 import { loadKindFor, baseWeightFor, inventoryFor, rowLoad as rowLoadOf, sameLoad, plateDelta, dropGrid, bellBuild, stackLabel, bellText } from '../lib/plates.js'
@@ -335,7 +334,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     <div className={'stp ' + cls + (wc.steppers ? '' : ' plain')}>
       {wc.steppers && <button aria-label={t('Decrease')} onClick={() => bump(s, i, col, -1)}><Icon name="minus" /></button>}
       <span className="val"><NumberField decimal={col.dec} nullable={col.opt} value={viewOf(col, s[col.f]) ?? ''}
-        onChange={v => onField(i, col.f, col.store ? col.store(v) : v)} />{PERSONAL && mode === 'reps' && <i>{col.f === 'w' ? S.unit : col.f === 'r' ? t('reps') : ''}</i>}</span>
+        onChange={v => onField(i, col.f, col.store ? col.store(v) : v)} /></span>
       {wc.steppers && <button aria-label={t('Increase')} onClick={() => bump(s, i, col, 1)}><Icon name="plus" /></button>}
     </div>
   )
@@ -379,16 +378,12 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
   // The line under a set row (or a drop sub-row): shown on the first loaded row and whenever the
   // stack changes from the loaded row before it, so a run of equal weights shows its plates once.
   // What to strip and what to add rides along, except in the compact view.
-  // Personal build: the loads up to the first work set (the warm-ups' and the work weight) are
-  // drawn once at the top of the card, not between the rows; a diagram between rows only comes
-  // when the weight changes after the first work set.
-  const firstWork = entry.sets.findIndex(x => !isWarmupRow(x))
-  const headCut = PERSONAL && firstWork >= 0 ? loadSeq.findIndex(x => x.key === String(firstWork)) : -1
-  const loadLine = (key, head = false) => {
+  // Personal build: the diagram sits above the row it loads (the warm-up's above the warm-up,
+  // the work sets' above the first work set), and again only where the weight changes.
+  const loadLine = key => {
     const at = loadSeq.findIndex(x => x.key === key)
     const L = at >= 0 ? loadSeq[at].load : null
     if (!L) return null
-    if (!head && headCut >= 0 && at <= headCut) return null
     let p = at - 1
     while (p >= 0 && !loadSeq[p].load) p--
     const prev = p >= 0 ? loadSeq[p].load : null
@@ -541,7 +536,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     <div className={'stp ' + cls + (wc.steppers ? '' : ' plain')}>
       {wc.steppers && <button aria-label={t('Decrease')} onClick={() => sideBump(i, side, col, -1)}><Icon name="minus" /></button>}
       <span className="val"><NumberField decimal={col.dec} value={sd[col.f] ?? ''}
-        onChange={v => setSide(i, side, col.f, v)} />{PERSONAL && mode === 'reps' && <i>{col.f === 'w' ? S.unit : col.f === 'r' ? t('reps') : ''}</i>}</span>
+        onChange={v => setSide(i, side, col.f, v)} /></span>
       {wc.steppers && <button aria-label={t('Increase')} onClick={() => sideBump(i, side, col, 1)}><Icon name="plus" /></button>}
     </div>
   )
@@ -710,8 +705,6 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
     </div>}
     {entry.note && <div className="exnote">{entry.note}</div>}
     {PERSONAL && <ExProgress S={S} exId={ex.id} unit={S.unit} />}
-    {PERSONAL && <CelebLine S={S} exId={ex.id} perBell={ex?.eq === 'dumbbell'}
-      kg={mode === 'reps' ? Math.max(0, ...entry.sets.filter(x => !isWarmupRow(x)).map(x => Number(x.w) || 0)) : 0} />}
     {planLine}
     {!PERSONAL && refLine}
     {!PERSONAL && guidance && onProgressionSettings && <button type="button" className={'progline' + (plan.kind === 'deload' ? ' warn' : '')}
@@ -720,16 +713,7 @@ function ExerciseBlock({ entryIdx, compact, dense, editing, onToggle, onToggleSi
       <span><strong>{t(guidance.policyLabel)}</strong> · {t(...guidance.why)}</span>
     </button>}
     </>}
-    <div className={'card' + (PERSONAL ? ' bigsets' : '')} style={{ marginTop: 10, marginBottom: 0 }}>
-      {headCut >= 0 && (() => {
-        const lines = loadSeq.slice(0, headCut + 1).map(x => {
-          const el = loadLine(x.key, true)
-          if (!el) return null
-          const row = entry.sets[Number(x.key.split(':')[0])]
-          return <div key={x.key} className="pv-head-row"><span className="pv-head-l">{isWarmupRow(row) ? t('Warm-up') : t('Sets')}</span>{el}</div>
-        }).filter(Boolean)
-        return lines.length ? <div className="pv-head">{lines}</div> : null
-      })()}
+    <div className="card" style={{ marginTop: 10, marginBottom: 0 }}>
       {/* the header carries the same eff3/timed sizing as the rows, or the labels drift off their
           columns; over L/R rows it also has to skip the side badge that sits in front of the weight cell */}
       <div className={'sethead' + (col3 ? ' eff3' : '') + (timed ? ' timed' : '') + (perSide ? ' per-side' : '') + (wc.steppers ? '' : ' plain')}><span className="n-sp" /><span className="w-sp">{col1.hd}</span>{col2 && <span className="r-sp">{col2.hd}</span>}{col3 && <span className={col3.eff ? 'eff-sp' : 'r-sp'}>{col3.hd}</span>}{timed && <span className="ck-sp" />}<span className="ck-sp" /></div>
@@ -2157,9 +2141,14 @@ function HeaderRest() {
 // added weight or reps — and, for a body-weight lift with no load, the best set's reps. The last
 // dozen sessions, so the slope you see is the recent one.
 function ExProgress({ S, exId, unit }) {
+  // The heaviest work set of each session (lib/top-set.js), the session in progress included,
+  // so a heavier set than ever shows as a record the moment it is ticked. Bodyweight work has
+  // no weight to chart: its best reps per session instead.
   const data = useMemo(() => {
-    let pts = e1rmSeries(S, exId).map(p => ({ ...p, y: Math.round(p.y * 10) / 10 }))
-    let kind = 'e1rm'
+    const top = topSetSeries(S.workouts, exId, S.active)
+    let pts = top.pts
+    let kind = 'top'
+    let record = top.record
     if (pts.length < 2) {
       const reps = []
       ;(S.workouts || []).forEach(w => {
@@ -2167,25 +2156,25 @@ function ExProgress({ S, exId, unit }) {
         ;(w.entries || []).forEach(e => { if (e.id === exId) (e.sets || []).forEach(x => { if (x.done && !isWarmupRow(x) && x.r > best) best = x.r }) })
         if (best > 0) reps.push({ t: workoutAt(w), d: w.d, y: best })
       })
-      if (reps.length > pts.length) { pts = reps; kind = 'reps' }
+      if (reps.length > pts.length) { pts = reps; kind = 'reps'; record = false }
     }
-    return { pts: pts.slice(-12), kind }
-  }, [S.workouts, exId])
-  const { pts, kind } = data
+    return { pts: pts.slice(-12), kind, record }
+  }, [S.workouts, S.active, exId])
+  const { pts, kind, record } = data
   if (!pts.length) return null
   const u = kind === 'reps' ? t('reps') : unit
   const last = pts[pts.length - 1], first = pts[0]
+  const val = kind === 'top' ? <>{fmtNum(last.y)} <span>{u} × {last.r}</span></> : <>{fmtNum(last.y)} <span>{u}</span></>
   if (pts.length < 2) return <div className="exprog one small muted">{t('First mark: {0}. The curve starts next session.', fmtNum(last.y) + ' ' + u)}</div>
   const diff = Math.round((last.y - first.y) * 10) / 10
-  const record = last.y >= Math.max(...pts.map(p => p.y)) && last.y > first.y
-  return <div className="exprog">
+  return <div className={'exprog' + (record && last.live ? ' live-rec' : '')}>
     <div className="exprog-hd">
       <div>
-        <div className="exprog-lbl">{kind === 'reps' ? t('Best set, reps') : t('Estimated strength (1RM)')}</div>
-        <div className="exprog-val">{fmtNum(last.y)} <span>{u}</span></div>
+        <div className="exprog-lbl">{kind === 'reps' ? t('Best set, reps') : last.live ? t('Heaviest set, today') : t('Heaviest set')}</div>
+        <div className="exprog-val">{val}</div>
       </div>
       <div className="exprog-side">
-        {record && <span className="tag exprog-rec"><Icon name="trophy" />{t('Record')}</span>}
+        {record && <span className="tag exprog-rec"><Icon name="trophy" />{last.live ? t('New record') : t('Record')}</span>}
         <span className={'exprog-diff' + (diff > 0 ? ' up' : diff < 0 ? ' down' : '')}>
           {(diff > 0 ? '+' : diff < 0 ? '−' : '±') + fmtNum(Math.abs(diff)) + ' ' + u}
         </span>
